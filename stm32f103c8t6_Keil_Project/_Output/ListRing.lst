@@ -1,0 +1,187 @@
+C51 COMPILER V9.57.0.0   LISTRING                                                          08/07/2025 14:15:46 PAGE 1   
+
+
+C51 COMPILER V9.57.0.0, COMPILATION OF MODULE LISTRING
+OBJECT MODULE PLACED IN .\_Output\ListRing.obj
+COMPILER INVOKED BY: D:\32keil5\C51\BIN\C51.EXE ..\UserCode\00_ThirdParty\List\ListRing\ListRing.c LARGE OMF2 WARNINGLEV
+                    -EL(0) OPTIMIZE(7,SIZE) REGFILE(.\_Output\MAIN-APP.ORC) BROWSE INCDIR(.\main;.\main\Core;.\main\R8051XC_standard_peripher
+                    -al;..\UserCode;..\UserCode\00_ThirdParty;..\UserCode\00_ThirdParty\Check;..\UserCode\00_ThirdParty\Diy;..\UserCode\00_Th
+                    -irdParty\List;..\UserCode\00_ThirdParty\List\ListRing;..\UserCode\00_ThirdParty\Switch;..\UserCode\01_Bsp_N32G031xx;..\U
+                    -serCode\01_Bsp_N32G031xx\Other;..\UserCode\01_Bsp_N32G031xx\TIM;..\UserCode\01_Bsp_N32G031xx\UART;..\UserCode\02_Drv;..\
+                    -UserCode\02_Drv\IR;..\UserCode\02_Drv\Comm;..\UserCode\02_Drv\Led;..\UserCode\03_AO;..\UserCode\04_Thread) DEBUG PRINT(.
+                    -\_Output\ListRing.lst) OBJECT(.\_Output\ListRing.obj)
+
+line level    source
+
+   1          /**
+   2          @file    ListRing.c
+   3          @brief   This file provides in-memory queue management
+   4          @author  Application-Suzhou Team
+   5          @version 2022-06-17, V1.0.0
+   6          Copyright (C), 2022-2030, Allen.Bi
+   7          **/
+   8          /* Includes ------------------------------------------------------------------*/
+   9          #include "ListRing.h"
+  10          /* Private define ------------------------------------------------------------*/
+  11          
+  12          /* Private variables ---------------------------------------------------------*/
+  13          
+  14          /* Private function prototypes -----------------------------------------------*/
+  15          
+  16          
+  17          
+  18          
+  19          
+  20          /**
+  21          * @brief  ListRing_Init
+  22          * @note   None
+  23          * @param  None
+  24          * @retval None
+  25          */
+  26          void ListRing_Init(ListRing_t *pListRing, uint8_t *pBuf, uint32_t Size)
+  27          {
+  28   1          pListRing->pBuf = pBuf;
+  29   1          pListRing->Size = Size;
+  30   1          pListRing->Index_In = 0;
+  31   1          pListRing->Index_Out = 0;
+  32   1      
+  33   1      #if __WATERMARK_TEST
+                  pListRing->WaterMark = Size;
+              #endif
+  36   1      }
+  37          
+  38          
+  39          /**
+  40          * @brief  ListRing_ReadArray
+  41          * @note   读取一组字节
+  42          * @param  None
+  43          * @retval None
+  44          */
+  45          void ListRing_ReadArray(ListRing_t *pListRing, uint8_t *pBuf, uint32_t Len)
+  46          {
+  47   1              uint32_t i;
+  48   1          for (i=0; i<Len; i++)
+  49   1          {
+C51 COMPILER V9.57.0.0   LISTRING                                                          08/07/2025 14:15:46 PAGE 2   
+
+  50   2              pBuf[i] = pListRing->pBuf[pListRing->Index_Out];
+  51   2              if (pListRing->Index_Out < (pListRing->Size - 1))
+  52   2              {
+  53   3                  pListRing->Index_Out++;
+  54   3              }
+  55   2              else
+  56   2              {
+  57   3                  pListRing->Index_Out = 0;
+  58   3              }
+  59   2          }
+  60   1      }
+  61          
+  62          
+  63          /**
+  64          * @brief  ListRing_ReadArray
+  65          * @note   写入一组字节
+  66          * @param  None
+  67          * @retval None
+  68          */
+  69          void ListRing_WriteArray(ListRing_t *pListRing, const uint8_t *pBuf, uint32_t Len)
+  70          {
+  71   1              uint32_t i;
+  72   1          for (i=0; i<Len; i++)
+  73   1          {
+  74   2              pListRing->pBuf[pListRing->Index_In] = pBuf[i];
+  75   2              if (pListRing->Index_In < (pListRing->Size - 1))
+  76   2              {
+  77   3                  pListRing->Index_In++;
+  78   3              }
+  79   2              else
+  80   2              {
+  81   3                  pListRing->Index_In = 0;
+  82   3              }
+  83   2          }
+  84   1      
+  85   1      #if __WATERMARK_TEST
+                  // 当前剩余内存
+                  uint32_t Size_Used;
+                  uint32_t Size_Remain;
+                  if (pListRing->Index_In >= pListRing->Index_Out)
+                  {
+                      Size_Used = pListRing->Index_In - pListRing->Index_Out;
+                  }
+                  else
+                  {
+                      Size_Used = pListRing->Size + pListRing->Index_In - pListRing->Index_Out;
+                  }
+                  Size_Remain = pListRing->Size - Size_Used;
+                  
+                  if (pListRing->WaterMark > Size_Remain)  // 历史剩余内存比当前剩余内存大
+                  {
+                      pListRing->WaterMark = Size_Remain;
+                  }
+              #endif
+ 104   1      }
+ 105          
+ 106          
+ 107          /**
+ 108          * @brief  ListRing_ReadArray
+ 109          * @note   判断队列是否为空 0(不空 1(空
+ 110          * @param  None
+ 111          * @retval None
+C51 COMPILER V9.57.0.0   LISTRING                                                          08/07/2025 14:15:46 PAGE 3   
+
+ 112          */
+ 113          uint8_t ListRing_IsEmpty(ListRing_t *pListRing)
+ 114          {
+ 115   1          uint8_t ret;
+ 116   1          if (pListRing->Index_In == pListRing->Index_Out)
+ 117   1          {
+ 118   2              ret = 1;
+ 119   2          }
+ 120   1          else
+ 121   1          {
+ 122   2              ret = 0;
+ 123   2          }
+ 124   1          return(ret);
+ 125   1      }
+ 126          
+ 127          
+ 128          /**
+ 129          * @brief  ListRing_Read
+ 130          * @note   读取一个字节
+ 131          * @param  None
+ 132          * @retval None
+ 133          */
+ 134          uint8_t ListRing_Read(ListRing_t *pListRing)
+ 135          {
+ 136   1          uint8_t ret;
+ 137   1          //
+ 138   1          ret = pListRing->pBuf[pListRing->Index_Out];
+ 139   1          //
+ 140   1          if (pListRing->Index_Out < (pListRing->Size - 1))
+ 141   1          {
+ 142   2              pListRing->Index_Out++;
+ 143   2          }
+ 144   1          else
+ 145   1          {
+ 146   2              pListRing->Index_Out = 0;
+ 147   2          }
+ 148   1          //
+ 149   1          return(ret);
+ 150   1      }
+
+
+MODULE INFORMATION:   STATIC OVERLAYABLE
+   CODE SIZE        =    631    ----
+   CONSTANT SIZE    =   ----    ----
+   XDATA SIZE       =   ----      43
+   PDATA SIZE       =   ----    ----
+   DATA SIZE        =   ----    ----
+   IDATA SIZE       =   ----    ----
+   BIT SIZE         =   ----    ----
+   EDATA SIZE       =   ----    ----
+   HDATA SIZE       =   ----    ----
+   XDATA CONST SIZE =   ----    ----
+   FAR CONST SIZE   =   ----    ----
+END OF MODULE INFORMATION.
+
+
+C51 COMPILATION COMPLETE.  0 WARNING(S),  0 ERROR(S)

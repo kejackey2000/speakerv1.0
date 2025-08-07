@@ -1,0 +1,130 @@
+C51 COMPILER V9.57.0.0   BSP_TIM0                                                          08/07/2025 14:15:47 PAGE 1   
+
+
+C51 COMPILER V9.57.0.0, COMPILATION OF MODULE BSP_TIM0
+OBJECT MODULE PLACED IN .\_Output\bsp_tim0.obj
+COMPILER INVOKED BY: D:\32keil5\C51\BIN\C51.EXE ..\UserCode\01_Bsp_N32G031xx\TIM\bsp_tim0.c LARGE OMF2 WARNINGLEVEL(0) O
+                    -PTIMIZE(7,SIZE) REGFILE(.\_Output\MAIN-APP.ORC) BROWSE INCDIR(.\main;.\main\Core;.\main\R8051XC_standard_peripheral;..\U
+                    -serCode;..\UserCode\00_ThirdParty;..\UserCode\00_ThirdParty\Check;..\UserCode\00_ThirdParty\Diy;..\UserCode\00_ThirdPart
+                    -y\List;..\UserCode\00_ThirdParty\List\ListRing;..\UserCode\00_ThirdParty\Switch;..\UserCode\01_Bsp_N32G031xx;..\UserCode
+                    -\01_Bsp_N32G031xx\Other;..\UserCode\01_Bsp_N32G031xx\TIM;..\UserCode\01_Bsp_N32G031xx\UART;..\UserCode\02_Drv;..\UserCod
+                    -e\02_Drv\IR;..\UserCode\02_Drv\Comm;..\UserCode\02_Drv\Led;..\UserCode\03_AO;..\UserCode\04_Thread) DEBUG PRINT(.\_Outpu
+                    -t\bsp_tim0.lst) OBJECT(.\_Output\bsp_tim0.obj)
+
+line level    source
+
+   1          /**
+   2          @file    bsp_tim0.c
+   3          @brief   This file provides code
+   4          @author  Application-Suzhou Team
+   5          @version 2022-06-16, V1.0.0
+   6          Copyright (C), 2022-2030, Allen.Bi
+   7          **/
+   8          /* Includes ------------------------------------------------------------------*/
+   9          #include "bsp_tim0.h"
+  10          /* Private define ------------------------------------------------------------*/
+  11          #define TIM_FREQ_Hz     (1000)  // 频率设置hz
+  12          #define TIM_PERIOD      (1000)  // 重载值设置
+  13          /* Private variables ---------------------------------------------------------*/
+  14          Bsp_Tim0_t Bsp_Tim0;
+  15          /* Private function prototypes -----------------------------------------------*/
+  16          
+  17          
+  18          
+  19          /**
+  20          * @brief  Bsp_Tim0_Init
+  21          * @param  None
+  22          * @retval None
+  23          */
+  24          void Bsp_Tim0_Init(void)
+  25          {               
+  26   1              /* 配置PWM GPIO初始化 */
+  27   1              REG_P20_CFG = 0x02;
+  28   1              
+  29   1          /* 初始化 */             
+  30   1      #if 0 //  1输出高电平 0输出低电平     
+                      PWM0CON &= ~(1<<6);                                                                     // 占空比期间输出高电平 
+              #else
+  33   1              PWM0CON |= (1<<6);                                                                      // 占空比期间输出低电平 
+  34   1      #endif
+  35   1              
+  36   1              Bsp_Tim0.Period = SystemCoreClock / TIM_FREQ_Hz;
+  37   1              PWM0PL = Bsp_Tim0.Period & 0xFF;                                        // 周期低8位
+  38   1              PWM0PH = (Bsp_Tim0.Period >> 8) & 0xFF;                         // 周期高8位
+  39   1              PWM0DL = 0;                                                                             // 占空比低8位 
+  40   1              PWM0DH = 0;                                                                             // 占空比高8位
+  41   1                              
+  42   1              PWM0CON |= (1<<7);                                                                      // 使能PWMx模块
+  43   1                                      
+  44   1              PWM0CON &= ~(1<<2);                                                                     // 不允许PWMx中断
+  45   1          PWM0CON |= (1<<0);                                                                  // PWMx输出允许 
+  46   1      
+  47   1              /* 定时器测试 */
+  48   1              #if __TIM0_TEST
+                              TIM0_Test();
+C51 COMPILER V9.57.0.0   BSP_TIM0                                                          08/07/2025 14:15:47 PAGE 2   
+
+                      #endif
+  51   1      }
+  52          
+  53          /**
+  54          * @brief  Bsp_Tim0_Percent_Set
+  55          * @param  percent:0~100
+  56          * @retval None
+  57          */
+  58          void Bsp_Tim0_Percent_Set(uint8_t percent)
+  59          {
+  60   1              uint16_t temp;
+  61   1              
+  62   1              if(percent >= 100)
+  63   1              {               
+  64   2                      temp = Bsp_Tim0.Period;
+  65   2              }
+  66   1              else
+  67   1              {
+  68   2                      temp = Bsp_Tim0.Period / 100 * percent;
+  69   2              }
+  70   1              
+  71   1              PWM0DL = temp & 0xFF;                   // 占空比低8位 
+  72   1              PWM0DH = (temp >> 8) & 0xFF;    // 占空比高8位
+  73   1      }
+  74          
+  75          /**
+  76          * @brief  Bsp_Tim0_Stop
+  77          * @param  None
+  78          * @retval None
+  79          */
+  80          void Bsp_Tim0_Stop(void)
+  81          {
+  82   1              
+  83   1      }
+  84          
+  85          /**
+  86          * @brief  Bsp_Tim0_Test
+  87          * @param  None
+  88          * @retval None
+  89          */
+  90          void Bsp_Tim0_Test(void)
+  91          {
+  92   1              Bsp_Tim0_Percent_Set(100);
+  93   1      }
+  94          
+  95          
+
+
+MODULE INFORMATION:   STATIC OVERLAYABLE
+   CODE SIZE        =    118    ----
+   CONSTANT SIZE    =   ----    ----
+   XDATA SIZE       =      2    ----
+   PDATA SIZE       =   ----    ----
+   DATA SIZE        =   ----    ----
+   IDATA SIZE       =   ----    ----
+   BIT SIZE         =   ----    ----
+   EDATA SIZE       =   ----    ----
+   HDATA SIZE       =   ----    ----
+   XDATA CONST SIZE =   ----    ----
+   FAR CONST SIZE   =   ----    ----
+END OF MODULE INFORMATION.
+
+
+C51 COMPILATION COMPLETE.  0 WARNING(S),  0 ERROR(S)

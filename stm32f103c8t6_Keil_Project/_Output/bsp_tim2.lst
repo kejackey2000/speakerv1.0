@@ -1,0 +1,160 @@
+C51 COMPILER V9.57.0.0   BSP_TIM2                                                          08/07/2025 14:15:47 PAGE 1   
+
+
+C51 COMPILER V9.57.0.0, COMPILATION OF MODULE BSP_TIM2
+OBJECT MODULE PLACED IN .\_Output\bsp_tim2.obj
+COMPILER INVOKED BY: D:\32keil5\C51\BIN\C51.EXE ..\UserCode\01_Bsp_N32G031xx\TIM\bsp_tim2.c LARGE OMF2 WARNINGLEVEL(0) O
+                    -PTIMIZE(7,SIZE) REGFILE(.\_Output\MAIN-APP.ORC) BROWSE INCDIR(.\main;.\main\Core;.\main\R8051XC_standard_peripheral;..\U
+                    -serCode;..\UserCode\00_ThirdParty;..\UserCode\00_ThirdParty\Check;..\UserCode\00_ThirdParty\Diy;..\UserCode\00_ThirdPart
+                    -y\List;..\UserCode\00_ThirdParty\List\ListRing;..\UserCode\00_ThirdParty\Switch;..\UserCode\01_Bsp_N32G031xx;..\UserCode
+                    -\01_Bsp_N32G031xx\Other;..\UserCode\01_Bsp_N32G031xx\TIM;..\UserCode\01_Bsp_N32G031xx\UART;..\UserCode\02_Drv;..\UserCod
+                    -e\02_Drv\IR;..\UserCode\02_Drv\Comm;..\UserCode\02_Drv\Led;..\UserCode\03_AO;..\UserCode\04_Thread) DEBUG PRINT(.\_Outpu
+                    -t\bsp_tim2.lst) OBJECT(.\_Output\bsp_tim2.obj)
+
+line level    source
+
+   1          /**
+   2          @file    bsp_tim2.c
+   3          @brief   This file provides code
+   4          @author  Application-Suzhou Team
+   5          @version 2022-06-16, V1.0.0
+   6          Copyright (C), 2022-2030, Allen.Bi
+   7          **/
+   8          
+   9          /* Includes ------------------------------------------------------------------*/
+  10          #include "bsp_tim2.h"
+  11          /* Private define ------------------------------------------------------------*/
+  12          #define TIM_FREQ_Hz     (100000)        // 频率设置hz
+  13          #define TIM_PERIOD      (50000 )        // 重载值设置
+  14          /* Private variables ---------------------------------------------------------*/
+  15          Bsp_Tim2_t Bsp_Tim2 = {0};
+  16          /* Private function prototypes -----------------------------------------------*/
+  17          static void TIM2_Interrupt(void);
+  18          
+  19          
+  20          /**
+  21          * @brief  Bsp_Tim2_Init
+  22          * @param  None
+  23          * @retval None
+  24          */
+  25          void Bsp_Tim2_Init(void)
+  26          {               
+  27   1              uint16_t psc;
+  28   1              
+  29   1              
+  30   1              /* clock (16MHZ) */
+  31   1              PCLK1 |= (1<<3);
+  32   1              
+  33   1              
+  34   1          /* 初始化 */     
+  35   1              PRESET1 |= (1<<3);                                                              // GTim0正常工作    
+  36   1              REG_GTIM0_CR0 |= (1<<6);                                                // 使能auto-repload   
+  37   1              psc = SystemCoreClock / TIM_FREQ_Hz - 1;
+  38   1              REG_GTIM0_PSC1 = (psc>>8)&0xFF;                                 // 高8位 FCK_CNT=FCK_PSC/(PSC[15:0]+1);  FCK_PSC = APBCLK 
+  39   1              REG_GTIM0_PSC0 = psc&0xFF;                                              // 低8位 FCK_CNT=FCK_PSC/(PSC[15:0]+1);  FCK_PSC = APBCLK 
+  40   1              
+  41   1              REG_GTIM0_ARR1 = ((TIM_PERIOD-1)>>8)&0xFF;              // 高8位 自动装载值
+  42   1              REG_GTIM0_ARR0 = ( TIM_PERIOD-1)&0xFF;                  // 低8位 自动装载值
+  43   1              
+  44   1              REG_GTIM0_EGR = 0x1;                                                    // 产生UE事件，将PSC的值立即载入shadow寄存器
+  45   1              REG_GTIM0_SR |= (1<<0);                                                 // 清除UE产生的中断，否则会直接进入中断服务函数
+  46   1              GTIM0INTEN = 1;                                                                 // 使能定时器中断 
+  47   1              REG_GTIM0_IER |= GTIMER0_UIE;                                   // 使能UPDATE中断
+  48   1              
+  49   1              
+C51 COMPILER V9.57.0.0   BSP_TIM2                                                          08/07/2025 14:15:47 PAGE 2   
+
+  50   1              // 启动gtimer0计数 
+  51   1              //REG_GTIM0_CR0 |= (1<<0); // 使能计数器   
+  52   1      
+  53   1              /* 定时器测试 */
+  54   1              #if __TIM2_TEST
+                              TIM2_Test();
+                      #endif
+  57   1      }
+  58          
+  59          
+  60          /**
+  61          * @brief  Bsp_Tim2_Interrupt
+  62          * @note   None
+  63          * @param  None
+  64          * @retval None
+  65          */      
+  66          void GTIM0_IRQHandler(void) interrupt 21
+  67          {       
+  68   1              if((REG_GTIM0_SR & GTIMER0_UIF)  && (REG_GTIM0_IER & GTIMER0_UIE)) // UE中断
+  69   1              {
+  70   2                      /*清除UE中断标志*/
+  71   2                      REG_GTIM0_SR = GTIMER0_UIF;
+  72   2                      
+  73   2                      Bsp_Tim2.Full_num++;
+  74   2              }
+  75   1      }
+  76          
+  77          
+  78          /**
+  79          * @brief  Bsp_Tim2_Start
+  80          * @note   None
+  81          * @param  None
+  82          * @retval None
+  83          */      
+  84          void Bsp_Tim2_Start(void)
+  85          {       
+  86   1              Bsp_Tim2.Cnt_num = 0;
+  87   1              
+  88   1              REG_GTIM0_CNT0 = 0;
+  89   1              REG_GTIM0_CNT1 = 0;
+  90   1              REG_GTIM0_CR0 |= (1<<0); // 使能计数器 
+  91   1      }
+  92          
+  93          
+  94          /**
+  95          * @brief  Bsp_Tim2_Stop
+  96          * @note   None
+  97          * @param  None
+  98          * @retval None
+  99          */      
+ 100          void Bsp_Tim2_Stop(void)
+ 101          {       
+ 102   1              REG_GTIM0_CR0 &= ~(1<<0); // 不使能计数器
+ 103   1              
+ 104   1              Bsp_Tim2.Cnt_num = REG_GTIM0_CNT1;
+ 105   1              Bsp_Tim2.Cnt_num = Bsp_Tim2.Cnt_num << 8;
+ 106   1              Bsp_Tim2.Cnt_num = Bsp_Tim2.Cnt_num | REG_GTIM0_CNT0;
+ 107   1              
+ 108   1              REG_GTIM0_CNT0 = 0;
+ 109   1              REG_GTIM0_CNT1 = 0;
+ 110   1      }
+ 111          
+C51 COMPILER V9.57.0.0   BSP_TIM2                                                          08/07/2025 14:15:47 PAGE 3   
+
+ 112          
+ 113          /**
+ 114          * @brief  Bsp_Tim2_Test
+ 115          * @param  None
+ 116          * @retval None
+ 117          */
+ 118          void Bsp_Tim2_Test(void)
+ 119          {
+ 120   1              REG_GTIM0_CR0 |= (1<<0); // 使能计数器 
+ 121   1      }
+ 122          
+ 123          
+
+
+MODULE INFORMATION:   STATIC OVERLAYABLE
+   CODE SIZE        =    227    ----
+   CONSTANT SIZE    =   ----    ----
+   XDATA SIZE       =      4    ----
+   PDATA SIZE       =   ----    ----
+   DATA SIZE        =   ----    ----
+   IDATA SIZE       =   ----    ----
+   BIT SIZE         =   ----    ----
+   EDATA SIZE       =   ----    ----
+   HDATA SIZE       =   ----    ----
+   XDATA CONST SIZE =   ----    ----
+   FAR CONST SIZE   =   ----    ----
+END OF MODULE INFORMATION.
+
+
+C51 COMPILATION COMPLETE.  0 WARNING(S),  0 ERROR(S)

@@ -1,0 +1,213 @@
+C51 COMPILER V9.57.0.0   BSP_DIRTY_LED                                                     08/02/2025 10:11:27 PAGE 1   
+
+
+C51 COMPILER V9.57.0.0, COMPILATION OF MODULE BSP_DIRTY_LED
+OBJECT MODULE PLACED IN .\_Output\bsp_dirty_led.obj
+COMPILER INVOKED BY: D:\32keil5\C51\BIN\C51.EXE ..\UserCode\01_Bsp_N32G031xx\Other\bsp_dirty_led.c LARGE OMF2 WARNINGLEV
+                    -EL(0) OPTIMIZE(7,SIZE) REGFILE(.\_Output\MAIN-APP.ORC) BROWSE INCDIR(.\main;.\main\Core;.\main\R8051XC_standard_peripher
+                    -al;..\UserCode;..\UserCode\00_ThirdParty;..\UserCode\00_ThirdParty\Check;..\UserCode\00_ThirdParty\Diy;..\UserCode\00_Th
+                    -irdParty\List;..\UserCode\00_ThirdParty\List\ListRing;..\UserCode\00_ThirdParty\Switch;..\UserCode\01_Bsp_N32G031xx;..\U
+                    -serCode\01_Bsp_N32G031xx\Other;..\UserCode\01_Bsp_N32G031xx\TIM;..\UserCode\01_Bsp_N32G031xx\UART;..\UserCode\02_Drv;..\
+                    -UserCode\02_Drv\IR;..\UserCode\02_Drv\Comm;..\UserCode\02_Drv\Led;..\UserCode\03_AO;..\UserCode\04_Thread) DEBUG PRINT(.
+                    -\_Output\bsp_dirty_led.lst) OBJECT(.\_Output\bsp_dirty_led.obj)
+
+line level    source
+
+   1          #include "bsp_dirty_led.h"
+   2          #include "pwm.h"
+   3          
+   4          #define P11_FUNC_CONFIG_REG         REG_P11_CFG
+   5          
+   6          // P1.1 功能配置值 
+   7          #define P11_FUNC_AS_GPIO            (0x00)  // 假设 0 是默认GPIO功能，请根据手册确认
+   8          #define P11_FUNC_AS_PWM1            (0x03)  // 从 pwm1_init() 中得知
+   9          
+  10          
+  11          // 将 P1.1 配置为推挽输出模式
+  12          #define DIRTY_LED_PIN_INIT_AS_GPIO()   (P11_FUNC_CONFIG_REG = P11_FUNC_AS_GPIO)
+  13          
+  14          // 直接控制 P1.1 引脚的电平
+  15          #define PIN_ON()                       (P1_1 = 1) 
+  16          #define PIN_OFF()                      (P1_1 = 0)
+  17          
+  18          /* --- PWM相关宏 (用于呼吸灯) --- */
+  19          // 定义PWM的周期(Cycle)。这个值决定了PWM的频率和占空比的分辨率。
+  20          // 值越大，分辨率越高，频率越低。1000提供了1001级平滑的亮度变化。
+  21          #define PWM_CYCLE_VALUE                (1000)
+  22          
+  23          // 设置PWM占空比的宏 (核心)
+  24          // 输入的 duty_percent 范围是 0-100。
+  25          #define PWM_SET_DUTY(duty_percent)                                     \
+  26              do {                                                               \
+  27                  uint16_t new_duty = (PWM_CYCLE_VALUE * (duty_percent)) / 100;  \
+  28                  PWM1DL = (uint8_t)(new_duty & 0xFF);                           \
+  29                  PWM1DH = (uint8_t)((new_duty >> 8) & 0xFF);                     \
+  30              } while(0)
+  31          
+  32          
+  33          /*
+  34           * =================================================================================
+  35           *   第二部分：模块内部变量
+  36           * =================================================================================
+  37           */
+  38          
+  39          // 模块状态变量，保存当前LED的目标状态
+  40          static Bsp_LedState_t g_led_state = BSP_LED_STATE_OFF;
+  41          
+  42          // 任务使能标志
+  43          static bool g_task_is_running = false;
+  44          
+  45          // 软件定时器计数器，用于实现闪烁和呼吸效果
+  46          static uint16_t g_tick_counter = 0;
+  47          
+  48          // 定义闪烁周期 (单位: TASK调用次数)
+  49          // 假设BSP_DIRTY_LED_TASK每10ms被调用一次
+C51 COMPILER V9.57.0.0   BSP_DIRTY_LED                                                     08/02/2025 10:11:27 PAGE 2   
+
+  50          #define BLINK_SLOW_PERIOD     200 // 2s 周期 (亮1s, 灭1s)
+  51          #define BLINK_MEDIUM_PERIOD   100 // 1s 周期 (亮0.5s, 灭0.5s)
+  52          #define BLINK_FAST_PERIOD     40  // 0.4s周期 (亮0.2s, 灭0.2s)
+  53          #define BREATHING_PERIOD      300 // 3s 周期 (1.5s渐亮, 1.5s渐灭)
+  54          
+  55          
+  56          /*
+  57           * =================================================================================
+  58           *   第三部分：API函数实现
+  59           * =================================================================================
+  60           */
+  61          
+  62          /**
+  63           * @brief  初始化LED模块
+  64           */
+  65          void BSP_DIRTY_LED_INIT(void)
+  66          {
+  67   1          DIRTY_LED_PIN_INIT_AS_GPIO(); // 配置P1.1为GPIO模式
+  68   1          PIN_OFF();                    // 确保初始状态为关闭
+*** ERROR C213 IN LINE 68 OF ..\UserCode\01_Bsp_N32G031xx\Other\bsp_dirty_led.c: left side of asn-op not an lvalue
+  69   1      
+  70   1          g_led_state = BSP_LED_STATE_OFF;
+  71   1          g_task_is_running = false;
+  72   1          g_tick_counter = 0;
+  73   1      }
+  74          
+  75          /**
+  76           * @brief  启动LED任务 (允许状态机运行)
+  77           */
+  78          void BSP_DIRTY_LED_START(void)
+  79          {
+  80   1          g_task_is_running = true;
+  81   1      }
+  82          
+  83          /**
+  84           * @brief  停止LED任务 (强制关闭LED并停止状态机)
+  85           */
+  86          void BSP_DIRTY_LED_STOP(void)
+  87          {
+  88   1          g_task_is_running = false;
+  89   1          
+  90   1          pwm1_stop(); // 停止PWM外设
+  91   1          DIRTY_LED_PIN_INIT_AS_GPIO(); // 恢复P1.1为GPIO模式
+  92   1          PIN_OFF(); // 确保LED关闭
+  93   1      }
+  94          
+  95          /**
+  96           * @brief  设置LED的新状态
+  97           */
+  98          void BSP_DIRTY_LED_SET_STATE(Bsp_LedState_t new_state)
+  99          {
+ 100   1          bool is_new_state_pwm;
+ 101   1          bool is_old_state_pwm;
+ 102   1      
+ 103   1          if (new_state > BSP_LED_STATE_BREATHING) return; // 无效状态
+ 104   1      
+ 105   1          if (g_led_state == new_state) return; // 状态未改变，无需操作
+ 106   1      
+ 107   1          is_new_state_pwm = (new_state == BSP_LED_STATE_BREATHING);
+ 108   1          is_old_state_pwm = (g_led_state == BSP_LED_STATE_BREATHING);
+ 109   1      
+ 110   1          // 检查是否需要切换引脚功能 (GPIO <-> PWM)
+C51 COMPILER V9.57.0.0   BSP_DIRTY_LED                                                     08/02/2025 10:11:27 PAGE 3   
+
+ 111   1          if (is_new_state_pwm && !is_old_state_pwm)
+ 112   1          {
+ 113   2              // 从 GPIO 切换到 PWM 模式
+ 114   2              // 使用官方驱动函数初始化PWM1，初始占空比为0，高电平有效
+ 115   2              pwm1_init(PWM_CYCLE_VALUE, 0, HIGH);
+ 116   2              pwm1_start();
+ 117   2          }
+ 118   1          else if (!is_new_state_pwm && is_old_state_pwm)
+ 119   1          {
+ 120   2              // 从 PWM 切换回 GPIO 模式
+ 121   2              pwm1_stop();
+ 122   2              DIRTY_LED_PIN_INIT_AS_GPIO();
+ 123   2          }
+ 124   1          
+ 125   1          g_led_state = new_state;
+ 126   1          g_tick_counter = 0; // 切换状态时，重置计数器
+ 127   1      }
+ 128          
+ 129          /**
+ 130           * @brief  LED任务状态机 (核心)
+ 131           * @note   此函数必须在一个固定周期的定时器中断中被调用，推荐每 10ms 调用一�
+             -�。
+ 132           */
+ 133          void BSP_DIRTY_LED_TASK(void)
+ 134          {
+ 135   1          if (!g_task_is_running) return;
+ 136   1      
+ 137   1          g_tick_counter++; // 更新计数器
+ 138   1      
+ 139   1          switch (g_led_state)
+ 140   1          {
+ 141   2              case BSP_LED_STATE_OFF:
+ 142   2                  PIN_OFF();
+ 143   2                  break;
+ 144   2      
+ 145   2              case BSP_LED_STATE_ON:
+ 146   2                  PIN_ON();
+ 147   2                  break;
+ 148   2      
+ 149   2              case BSP_LED_STATE_BLINK_SLOW:
+ 150   2                  if (g_tick_counter % BLINK_SLOW_PERIOD < (BLINK_SLOW_PERIOD / 2)) PIN_ON();
+ 151   2                  else PIN_OFF();
+ 152   2                  break;
+ 153   2      
+ 154   2              case BSP_LED_STATE_BLINK_MEDIUM:
+ 155   2                  if (g_tick_counter % BLINK_MEDIUM_PERIOD < (BLINK_MEDIUM_PERIOD / 2)) PIN_ON();
+ 156   2                  else PIN_OFF();
+ 157   2                  break;
+ 158   2                  
+ 159   2              case BSP_LED_STATE_BLINK_FAST:
+ 160   2                  if (g_tick_counter % BLINK_FAST_PERIOD < (BLINK_FAST_PERIOD / 2)) PIN_ON();
+ 161   2                  else PIN_OFF();
+ 162   2                  break;
+ 163   2      
+ 164   2              case BSP_LED_STATE_BREATHING:
+ 165   2              {
+ 166   3                  uint16_t half_period = BREATHING_PERIOD / 2;
+ 167   3                  uint16_t current_step = g_tick_counter % BREATHING_PERIOD;
+ 168   3                  uint8_t duty_percent = 0;
+ 169   3      
+ 170   3                  if (current_step < half_period)
+ 171   3                  {
+C51 COMPILER V9.57.0.0   BSP_DIRTY_LED                                                     08/02/2025 10:11:27 PAGE 4   
+
+ 172   4                      // 渐亮过程 (0% -> 100%)
+ 173   4                      duty_percent = (current_step * 100) / half_period;
+ 174   4                  }
+ 175   3                  else
+ 176   3                  {
+ 177   4                      // 渐灭过程 (100% -> 0%)
+ 178   4                      duty_percent = ((BREATHING_PERIOD - current_step) * 100) / half_period;
+ 179   4                  }
+ 180   3                  PWM_SET_DUTY(duty_percent);
+ 181   3                  break;
+ 182   3              }
+ 183   2      
+ 184   2              default:
+ 185   2                  PIN_OFF();
+ 186   2                  break;
+ 187   2          }
+ 188   1      }
+
+C51 COMPILATION COMPLETE.  0 WARNING(S),  1 ERROR(S)

@@ -1,0 +1,100 @@
+C51 COMPILER V9.57.0.0   BSP_WDG                                                           08/07/2025 14:15:46 PAGE 1   
+
+
+C51 COMPILER V9.57.0.0, COMPILATION OF MODULE BSP_WDG
+OBJECT MODULE PLACED IN .\_Output\bsp_wdg.obj
+COMPILER INVOKED BY: D:\32keil5\C51\BIN\C51.EXE ..\UserCode\01_Bsp_N32G031xx\Other\bsp_wdg.c LARGE OMF2 WARNINGLEVEL(0) 
+                    -OPTIMIZE(7,SIZE) REGFILE(.\_Output\MAIN-APP.ORC) BROWSE INCDIR(.\main;.\main\Core;.\main\R8051XC_standard_peripheral;..\
+                    -UserCode;..\UserCode\00_ThirdParty;..\UserCode\00_ThirdParty\Check;..\UserCode\00_ThirdParty\Diy;..\UserCode\00_ThirdPar
+                    -ty\List;..\UserCode\00_ThirdParty\List\ListRing;..\UserCode\00_ThirdParty\Switch;..\UserCode\01_Bsp_N32G031xx;..\UserCod
+                    -e\01_Bsp_N32G031xx\Other;..\UserCode\01_Bsp_N32G031xx\TIM;..\UserCode\01_Bsp_N32G031xx\UART;..\UserCode\02_Drv;..\UserCo
+                    -de\02_Drv\IR;..\UserCode\02_Drv\Comm;..\UserCode\02_Drv\Led;..\UserCode\03_AO;..\UserCode\04_Thread) DEBUG PRINT(.\_Outp
+                    -ut\bsp_wdg.lst) OBJECT(.\_Output\bsp_wdg.obj)
+
+line level    source
+
+   1          /**
+   2          @file    bsp_wdg.c
+   3          @brief   This file provides the MCU watchdog code
+   4          @author  Application-Suzhou Team
+   5          @version 2022-08-18, V1.0.0
+   6          Copyright (C), 2022-2030, Allen.Bi
+   7          **/
+   8          /* Includes -----------------------------------------------------------------*/
+   9          #include "bsp_wdg.h"
+  10          #if __WDG_EN
+              /* Private define -----------------------------------------------------------*/
+              #define  WDT_ARR_4096_MS                                0
+              #define  WDT_ARR_1024_MS                                1
+              #define  WDT_ARR_256_MS                                 2
+              #define  WDT_ARR_128_MS                                 3
+              #define  WDT_ARR_64_MS                                  4
+              #define  WDT_ARR_16_MS                                  5
+              #define  WDT_ARR_4_MS                                   6
+              #define  WDT_ARR_1_MS                                   7
+              
+              /* Private variables ---------------------------------------------------------*/
+              /* Private function prototypes -----------------------------------------------*/
+              
+              
+              
+              
+              
+              /**
+              * @brief  Bsp_WDG_Init
+              * @param  None
+              * @retval None
+              */      
+              void Bsp_WDG_Init(void)
+              {                       
+                      PCLK0 |= (1<<2);                // 开启WDT时钟 
+                      PRESET0 |= (1<<2);              // WDT正常工作 
+                      WDEN = 1;                               // WDT使能 
+              }
+              
+              
+              /**
+              * @brief  Bsp_WDG_Start
+              * @param  None
+              * @retval None
+              */      
+              void Bsp_WDG_Start(void)
+              {
+                      RSTSTAT &= ~(7<<0);  
+                      RSTSTAT |= (WDT_ARR_1024_MS<<0);
+C51 COMPILER V9.57.0.0   BSP_WDG                                                           08/07/2025 14:15:46 PAGE 2   
+
+              }
+              
+              
+              /**
+              * @brief  Bsp_WDG_Feed
+              * @param  None
+              * @retval None
+              */
+              void Bsp_WDG_Feed(void)
+              {
+                      RSTSTAT &= ~(7<<0); 
+                      RSTSTAT |= (WDT_ARR_1024_MS<<0);
+              }
+              
+              #endif
+  65          
+
+
+MODULE INFORMATION:   STATIC OVERLAYABLE
+   CODE SIZE        =   ----    ----
+   CONSTANT SIZE    =   ----    ----
+   XDATA SIZE       =   ----    ----
+   PDATA SIZE       =   ----    ----
+   DATA SIZE        =   ----    ----
+   IDATA SIZE       =   ----    ----
+   BIT SIZE         =   ----    ----
+   EDATA SIZE       =   ----    ----
+   HDATA SIZE       =   ----    ----
+   XDATA CONST SIZE =   ----    ----
+   FAR CONST SIZE   =   ----    ----
+END OF MODULE INFORMATION.
+
+
+C51 COMPILATION COMPLETE.  0 WARNING(S),  0 ERROR(S)

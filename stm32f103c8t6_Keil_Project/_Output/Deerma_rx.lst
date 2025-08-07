@@ -1,0 +1,275 @@
+C51 COMPILER V9.57.0.0   DEERMA_RX                                                         08/07/2025 14:15:48 PAGE 1   
+
+
+C51 COMPILER V9.57.0.0, COMPILATION OF MODULE DEERMA_RX
+OBJECT MODULE PLACED IN .\_Output\Deerma_rx.obj
+COMPILER INVOKED BY: D:\32keil5\C51\BIN\C51.EXE ..\UserCode\02_Drv\Comm\Deerma_rx.c LARGE OMF2 WARNINGLEVEL(0) OPTIMIZE(
+                    -7,SIZE) REGFILE(.\_Output\MAIN-APP.ORC) BROWSE INCDIR(.\main;.\main\Core;.\main\R8051XC_standard_peripheral;..\UserCode;
+                    -..\UserCode\00_ThirdParty;..\UserCode\00_ThirdParty\Check;..\UserCode\00_ThirdParty\Diy;..\UserCode\00_ThirdParty\List;.
+                    -.\UserCode\00_ThirdParty\List\ListRing;..\UserCode\00_ThirdParty\Switch;..\UserCode\01_Bsp_N32G031xx;..\UserCode\01_Bsp_
+                    -N32G031xx\Other;..\UserCode\01_Bsp_N32G031xx\TIM;..\UserCode\01_Bsp_N32G031xx\UART;..\UserCode\02_Drv;..\UserCode\02_Drv
+                    -\IR;..\UserCode\02_Drv\Comm;..\UserCode\02_Drv\Led;..\UserCode\03_AO;..\UserCode\04_Thread) DEBUG PRINT(.\_Output\Deerma
+                    -_rx.lst) OBJECT(.\_Output\Deerma_rx.obj)
+
+line level    source
+
+   1          /**
+   2          @file    Deerma_rx.c
+   3          @brief   This file provides the Deermaunication code
+   4          @author  Application-Suzhou Team
+   5          @version 2022-08-18, V1.0.0
+   6          Copyright (C), 2022-2030, Allen.Bi
+   7          **/
+   8          /* Includes ------------------------------------------------------------------*/
+   9          #include "Deerma_rx.h"
+  10          #include "drv_pwm.h"
+  11          #include "Deerma.h"
+  12          /* Private define    ---------------------------------------------------------*/
+  13          
+  14          /* Private variables ---------------------------------------------------------*/
+  15          Deerma_Rx_t Deerma_Rx = {0};
+  16          bool Frame_RxOk_Flag;
+  17          static uint8_t led_command = 0;
+  18          /* Private function prototypes -----------------------------------------------*/
+  19          static void Deerma_Rx_Frame_Analyze_Dirty(void);
+  20          
+  21          typedef enum {
+  22              Rx_LED_OFF = 0x00, // 控制命令
+  23              Rx_LED_ON = 0x01,
+  24              Rx_LED_FLASH_SLOW = 0x02,
+  25              Rx_LED_FLASH_MIDDLE = 0x03,
+  26              Rx_LED_FLASH_FAST = 0x04,
+  27              Rx_LED_Breathe = 0x05,
+  28          } Rx_Led_state_t;
+  29          
+  30          /**
+  31           * @brief  Deerma_Rx_Init
+  32           * @note   None
+  33           * @param  None
+  34           * @retval None
+  35           */
+  36          void Deerma_Rx_Init(void)
+  37          {
+  38   1          ///// 初始化数据
+  39   1          Deerma_Rx.State = DeermaRxState_Head;
+  40   1      }
+  41          
+  42          /**
+  43           * @brief  Deerma_Rx_Clear
+  44           * @note   状态清除
+  45           * @param  None
+  46           * @retval None
+  47           */
+  48          void Deerma_Rx_Clear(void)
+  49          {
+C51 COMPILER V9.57.0.0   DEERMA_RX                                                         08/07/2025 14:15:48 PAGE 2   
+
+  50   1          Deerma_Rx.State = DeermaRxState_Head;
+  51   1      }
+  52          
+  53          /**
+  54           * @brief  Deerma_Rx_Byte_Analyze
+  55           * @note   字节解析
+  56           * @param  None
+  57           * @retval None
+  58           */
+  59          void Deerma_Rx_Byte_Analyze(uint8_t RxByte)
+  60          {
+  61   1          Deerma_Rx.Byte_Tick = 0;
+  62   1      
+  63   1          // 字节解析
+  64   1          switch (Deerma_Rx.State)
+  65   1          {
+  66   2          case DeermaRxState_Head:
+  67   2              if (RxByte != DEERMA_UART_HEAD)
+  68   2              {
+  69   3                  Deerma_Rx_Clear();
+  70   3              }
+  71   2              else
+  72   2              {
+  73   3                  Deerma_Rx.State = DeermaRxState_AddrTx;
+  74   3              }
+  75   2              break;
+  76   2      
+  77   2          case DeermaRxState_AddrTx:
+  78   2              Deerma_Rx.Frame.AddrTx = RxByte;
+  79   2              Deerma_Rx.State = DeermaRxState_AddrRx;
+  80   2              break;
+  81   2      
+  82   2          case DeermaRxState_AddrRx:
+  83   2              Deerma_Rx.Frame.AddrRx = RxByte;
+  84   2              Deerma_Rx.State = DeermaRxState_Cmd;
+  85   2              break;
+  86   2      
+  87   2          case DeermaRxState_Cmd:
+  88   2              Deerma_Rx.Frame.Cmd = RxByte;
+  89   2              Deerma_Rx.State = DeermaRxState_DataLenH;
+  90   2              break;
+  91   2      
+  92   2          case DeermaRxState_DataLenH:
+  93   2              Deerma_Rx.Frame.DataLenH = RxByte;
+  94   2              Deerma_Rx.Frame.DataLen = RxByte * 0x100;
+  95   2              Deerma_Rx.State = DeermaRxState_DataLenL;
+  96   2              break;
+  97   2      
+  98   2          case DeermaRxState_DataLenL:
+  99   2              Deerma_Rx.Frame.DataLenL = RxByte;
+ 100   2              Deerma_Rx.Frame.DataLen += RxByte;
+ 101   2              if (Deerma_Rx.Frame.DataLen == 0)
+ 102   2              { // 长度0
+ 103   3                  Deerma_Rx.State = DeermaRxState_Crc8;
+ 104   3              }
+ 105   2              else if (Deerma_Rx.Frame.DataLen <= DEERMA_RX_FRAME_DATA_BUF_SIZE)
+ 106   2              { // 长度合适
+ 107   3                  Deerma_Rx.Index = 0;
+ 108   3                  Deerma_Rx.State = DeermaRxState_Data;
+ 109   3              }
+ 110   2              else
+ 111   2              { // 长度过大
+C51 COMPILER V9.57.0.0   DEERMA_RX                                                         08/07/2025 14:15:48 PAGE 3   
+
+ 112   3                  Deerma_Rx_Clear();
+ 113   3              }
+ 114   2              break;
+ 115   2      
+ 116   2          case DeermaRxState_Data:
+ 117   2              Deerma_Rx.Frame.Data.Buf[Deerma_Rx.Index++] = RxByte;
+ 118   2              if (Deerma_Rx.Index == Deerma_Rx.Frame.DataLen)
+ 119   2              {
+ 120   3                  Deerma_Rx.State = DeermaRxState_Crc8;
+ 121   3              }
+ 122   2              break;
+ 123   2      
+ 124   2          case DeermaRxState_Crc8:
+ 125   2              Deerma_Rx.Frame.Crc8 = RxByte;
+ 126   2              Deerma_Rx_Clear();
+ 127   2      #if __MODULE_DEERMA_DMAANALYZE
+                      Deerma_Rx_Frame_Check();
+              #else
+ 130   2              Frame_RxOk_Flag = true;
+ 131   2      #endif
+ 132   2              break;
+ 133   2      
+ 134   2          default:
+ 135   2              break;
+ 136   2          }
+ 137   1      }
+ 138          
+ 139          /**
+ 140           * @brief  Deerma_Rx_Frame_Check
+ 141           * @note   帧检查
+ 142           * @param  None
+ 143           * @retval None
+ 144           */
+ 145          void Deerma_Rx_Frame_Check(void)
+ 146          {
+ 147   1          uint8_t i;
+ 148   1          //////// 验证 CRC8
+ 149   1      
+ 150   1          //////// 验证 校验和
+ 151   1          Deerma_Rx.Crc8 = Deerma_Rx.Frame.AddrTx + Deerma_Rx.Frame.AddrRx + Deerma_Rx.Frame.Cmd + Deerma_Rx.Fra
+             -me.DataLenH + Deerma_Rx.Frame.DataLenL;
+ 152   1          for (i = 0; i < Deerma_Rx.Frame.DataLen; i++)
+ 153   1          {
+ 154   2              Deerma_Rx.Crc8 += Deerma_Rx.Frame.Data.Buf[i];
+ 155   2          }
+ 156   1      
+ 157   1          if (Deerma_Rx.Frame.Crc8 != Deerma_Rx.Crc8)
+ 158   1          {
+ 159   2      #if __DEERMACRC
+                      if (Deerma_Rx.Frame.Crc8 != 0x00)
+              #endif
+ 162   2              {
+ 163   3                  return;
+ 164   3              }
+ 165   2          }
+ 166   1      
+ 167   1          //////// 验证地址
+ 168   1          if ((Deerma_Rx.Frame.AddrTx == UART_ADDR_BMS) && (Deerma_Rx.Frame.AddrRx == UART_ADDR_DIRTY))
+ 169   1          {
+ 170   2              Deerma_Rx_Frame_Analyze_Dirty();
+ 171   2          }
+ 172   1          else
+C51 COMPILER V9.57.0.0   DEERMA_RX                                                         08/07/2025 14:15:48 PAGE 4   
+
+ 173   1          {
+ 174   2              return;
+ 175   2          }
+ 176   1      }
+ 177          
+ 178          /**
+ 179           * @brief  Deerma_Rx_Frame_Analyze_Dirty
+ 180           * @note   帧解析
+ 181           * @param  None
+ 182           * @retval None
+ 183           */
+ 184          static void Deerma_Rx_Frame_Analyze_Dirty(void)
+ 185          {
+ 186   1          // 清除通讯异常信息
+ 187   1          Deerma_Rx.Frame_Tick = 0;
+ 188   1          Deerma_Rx.Error = DeermaRxError_None;
+ 189   1          //////// 获取数据
+ 190   1          switch (Deerma_Rx.Frame.Cmd)
+ 191   1          {
+ 192   2          // 控制
+ 193   2          case DeermaCmd_Ctrl:
+ 194   2              led_command = Deerma_Rx.Frame.Data.Member.Led_Ctrl;
+ 195   2              switch (led_command)
+ 196   2              {
+ 197   3              case Rx_LED_OFF: // 协议 0: 熄灭
+ 198   3                  Led_Mode_Set(LED_OFF);
+ 199   3                  break;
+ 200   3      
+ 201   3              case Rx_LED_ON: // 协议 1: 常亮
+ 202   3                  Led_Mode_Set(LED_ON);
+ 203   3                  break;
+ 204   3      
+ 205   3              case Rx_LED_FLASH_SLOW: // 协议 2: 慢闪
+ 206   3                  Led_Mode_Set(LED_FLASH_SLOW);
+ 207   3                  break;
+ 208   3      
+ 209   3              case Rx_LED_FLASH_MIDDLE: // 协议 3: 中闪
+ 210   3                  Led_Mode_Set(LED_FLASH_MIDDLE);
+ 211   3                  break;
+ 212   3      
+ 213   3              case Rx_LED_FLASH_FAST: // 协议 4: 快闪
+ 214   3                  Led_Mode_Set(LED_FLASH_FAST);
+ 215   3                  break;
+ 216   3      
+ 217   3              case Rx_LED_Breathe: // 协议 5: 呼吸
+ 218   3                  Led_Mode_Set(LED_Breathe);
+ 219   3                  break;
+ 220   3      
+ 221   3              default:
+ 222   3                  // 如果收到未知的命令，可以默认设置为关闭，确保安全
+ 223   3                  Led_Mode_Set(LED_OFF);
+ 224   3                  break;
+ 225   3              }
+ 226   2              break;
+ 227   2      
+ 228   2          default:
+ 229   2              break;
+ 230   2          }
+ 231   1      
+ 232   1          Deerma_PrintFrame();
+ 233   1      }
+
+C51 COMPILER V9.57.0.0   DEERMA_RX                                                         08/07/2025 14:15:48 PAGE 5   
+
+
+MODULE INFORMATION:   STATIC OVERLAYABLE
+   CODE SIZE        =    439    ----
+   CONSTANT SIZE    =   ----    ----
+   XDATA SIZE       =     23    ----
+   PDATA SIZE       =   ----    ----
+   DATA SIZE        =   ----    ----
+   IDATA SIZE       =   ----    ----
+   BIT SIZE         =      1    ----
+   EDATA SIZE       =   ----    ----
+   HDATA SIZE       =   ----    ----
+   XDATA CONST SIZE =   ----    ----
+   FAR CONST SIZE   =   ----    ----
+END OF MODULE INFORMATION.
+
+
+C51 COMPILATION COMPLETE.  0 WARNING(S),  0 ERROR(S)

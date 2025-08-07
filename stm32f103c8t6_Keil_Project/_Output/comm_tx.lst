@@ -1,0 +1,267 @@
+C51 COMPILER V9.57.0.0   COMM_TX                                                           08/02/2025 11:43:27 PAGE 1   
+
+
+C51 COMPILER V9.57.0.0, COMPILATION OF MODULE COMM_TX
+OBJECT MODULE PLACED IN .\_Output\comm_tx.obj
+COMPILER INVOKED BY: D:\32keil5\C51\BIN\C51.EXE ..\UserCode\02_Drv\Comm\comm_tx.c LARGE OMF2 WARNINGLEVEL(0) OPTIMIZE(7,
+                    -SIZE) REGFILE(.\_Output\MAIN-APP.ORC) BROWSE INCDIR(.\main;.\main\Core;.\main\R8051XC_standard_peripheral;..\UserCode;..
+                    -\UserCode\00_ThirdParty;..\UserCode\00_ThirdParty\Check;..\UserCode\00_ThirdParty\Diy;..\UserCode\00_ThirdParty\List;..\
+                    -UserCode\00_ThirdParty\List\ListRing;..\UserCode\00_ThirdParty\Switch;..\UserCode\01_Bsp_N32G031xx;..\UserCode\01_Bsp_N3
+                    -2G031xx\Other;..\UserCode\01_Bsp_N32G031xx\TIM;..\UserCode\01_Bsp_N32G031xx\UART;..\UserCode\02_Drv;..\UserCode\02_Drv\I
+                    -R;..\UserCode\02_Drv\Comm;..\UserCode\02_Drv\Led;..\UserCode\03_AO;..\UserCode\04_Thread) DEBUG PRINT(.\_Output\comm_tx.
+                    -lst) OBJECT(.\_Output\comm_tx.obj)
+
+line level    source
+
+   1          /**
+   2          @file    Comm_tx.c
+   3          @brief   This file provides the Communication code
+   4          @author  Application-Suzhou Team
+   5          @version 2022-08-18, V1.0.0
+   6          Copyright (C), 2022-2030, Allen.Bi
+   7          **/
+   8          /* Includes ------------------------------------------------------------------*/
+   9          #include "Comm_tx.h"
+  10          #include "Comm.h"
+  11          
+  12          #include "drv_IRReceive.h"
+  13          /* Private define    ---------------------------------------------------------*/
+  14          /* Private variables ---------------------------------------------------------*/
+  15          Comm_Tx_t Comm_Tx = {0};
+  16          /* Private function prototypes -----------------------------------------------*/
+  17          
+  18          
+  19          
+  20          
+  21          /**
+  22          * @brief  Comm_Tx_Init
+  23          * @note   None
+  24          * @param  None
+  25          * @retval None
+  26          */      
+  27          void Comm_Tx_Init(void)
+  28          {
+  29   1              ///// 初始化数据
+  30   1      }
+  31          
+  32          
+  33          /**
+  34          * @brief  Comm_FirmwareInfo
+  35          * @note   固件信息
+  36          * @param  None
+  37          * @retval None
+  38          */
+  39          #if 0
+              static uint16_t Comm_FirmwareInfo(Comm_Tx_Frame_t *pComm_Tx)
+              {       
+                      uint16_t Data_Len = COMM_TX_INFO_SIZE;
+                      uint8_t i;
+              
+                  ///// 数据域长度 *去掉信息部和CRC
+                  pComm_Tx->Comm_Tx_Frame.DataLen_H = Data_Len >> 8;
+                  pComm_Tx->Comm_Tx_Frame.DataLen_L = Data_Len & 0xFF;
+              
+                      // Firmware_PROJECT_NAME
+C51 COMPILER V9.57.0.0   COMM_TX                                                           08/02/2025 11:43:27 PAGE 2   
+
+                      for(i = 0; i < FLASH_INFO_DATA_SIZE; i++)
+                      {
+                              pComm_Tx->Comm_Tx_Frame.Data.FirmwareInfo.Firmware_PROJECT_NAME[i] = Flash_PROJECT_NAME[i];
+                      }
+                      // Firmware_MCU_NAME
+                      for(i = 0; i < FLASH_INFO_DATA_SIZE; i++)
+                      {
+                              pComm_Tx->Comm_Tx_Frame.Data.FirmwareInfo.Firmware_MCU_NAME[i] = Flash_MCU_NAME[i];
+                      }
+                      // Firmware_PCB_VERSION
+                      for(i = 0; i < FLASH_INFO_DATA_SIZE; i++)
+                      {
+                              pComm_Tx->Comm_Tx_Frame.Data.FirmwareInfo.Firmware_PCB_VERSION[i] = Flash_PCB_VERSION[i];
+                      }
+                      // Firmware_FIRMWARE_VERSION
+                      for(i = 0; i < FLASH_INFO_DATA_SIZE; i++)
+                      {
+                              pComm_Tx->Comm_Tx_Frame.Data.FirmwareInfo.Firmware_FIRMWARE_VERSION[i] = Flash_FIRMWARE_VERSION[i];
+                      }
+                      // Firmware_FIRMWARE_BUILD_DATE
+                      for(i = 0; i < FLASH_INFO_DATA_SIZE; i++)
+                      {
+                              pComm_Tx->Comm_Tx_Frame.Data.FirmwareInfo.Firmware_FIRMWARE_BUILD_DATE[i] = Flash_FIRMWARE_BUILD_DATE[i]
+             -;
+                      }
+                              
+                      return Data_Len;
+              }
+              #endif
+  78          
+  79          
+  80          /**
+  81          * @brief  Comm_PrintFrame_Data
+  82          * @note   数据发送
+  83          * @param  None
+  84          * @retval None
+  85          */
+  86          void Comm_PrintFrame_Data(void)
+  87          {
+  88   1      //      uint8_t   crc8_sum = 0;    // <--- 使用 uint8_t 来计算校验和
+  89   1       //   uint16_t  i = 0;
+  90   1              //////// 准备要发送的数据
+  91   1              
+  92   1          ///// 帧头
+  93   1              Comm_Tx.Frame.Comm_Tx_Frame.Head= UART_ADDR_MAIN;
+  94   1      
+  95   1          ///// 地址
+  96   1          Comm_Tx.Frame.Comm_Tx_Frame.AddrTx = UART_ADDR_MAIN;
+  97   1          Comm_Tx.Frame.Comm_Tx_Frame.AddrRx = UART_ADDR_IR;
+  98   1      
+  99   1              ///// 指令
+ 100   1              Comm_Tx.Frame.Comm_Tx_Frame.Cmd = CommCmd_Data;
+ 101   1      
+ 102   1      
+ 103   1              ///// 数据域长度
+ 104   1              Comm_Tx.Frame.Comm_Tx_Frame.DataLen_H = 0x00;
+ 105   1              Comm_Tx.Frame.Comm_Tx_Frame.DataLen_L = COMM_TX_DATA_SIZE;
+ 106   1      
+ 107   1              /*---------------------- 数据域 start -------------------*/
+ 108   1      #if 1
+ 109   1              // 更新数据
+ 110   1              Comm_Tx.Frame.Comm_Tx_Frame.Data.Tx_Data.DirtyValue_H   = GET_DIRTYNUM_200ms() >> 8;
+C51 COMPILER V9.57.0.0   COMM_TX                                                           08/02/2025 11:43:27 PAGE 3   
+
+ 111   1              Comm_Tx.Frame.Comm_Tx_Frame.Data.Tx_Data.DirtyValue_L   = GET_DIRTYNUM_200ms() & 0xFF;
+ 112   1      
+ 113   1              Comm_Tx.Frame.Comm_Tx_Frame.Data.Tx_Data.AdComp_H      = BSP_RW_ADCCHANNELVALUE(ADC_CH_IRCOMP_CHANNEL) >>
+             - 8;
+ 114   1              Comm_Tx.Frame.Comm_Tx_Frame.Data.Tx_Data.AdComp_L      = BSP_RW_ADCCHANNELVALUE(ADC_CH_IRCOMP_CHANNEL) & 
+             -0xFF;
+ 115   1              
+ 116   1              Comm_Tx.Frame.Comm_Tx_Frame.Data.Tx_Data.Light_State_H = 0x00;
+ 117   1              Comm_Tx.Frame.Comm_Tx_Frame.Data.Tx_Data.Light_State_L = GET_LIGHTSTATE();
+ 118   1              
+ 119   1      
+ 120   1      #endif
+ 121   1              /*---------------------- 数据域 end --------------------*/
+ 122   1              
+ 123   1              //crc8校验和 不是很懂？？？
+ 124   1               Comm_Tx.Frame.Comm_Tx_Frame.Crc8 = CRC8_Calc(Comm_Tx.Frame.Buf, COMM_TX_FRAME_SUM_SIZE - 1);
+ 125   1              
+ 126   1          ///// 发送数据
+ 127   1              Comm_PrintArray(Comm_Tx.Frame.Buf, COMM_TX_FRAME_SUM_SIZE);
+ 128   1      }
+ 129          
+ 130          
+ 131          /**
+ 132          * @brief  Comm_PrintFrame_Reply
+ 133          * @note   帧数据发送
+ 134          * @param  None
+ 135          * @retval None
+ 136          */
+ 137          // void Comm_PrintFrame_Reply(void)
+ 138          // {
+ 139          //      uint16_t Temp_checksum = 0;
+ 140          //      uint16_t i = 0;
+ 141          //      //////// 准备要发送的数据
+ 142                  
+ 143          //     ///// 帧头
+ 144          //      Comm_Tx.Frame.Comm_Tx_Frame.Head= 0xA5;
+ 145          //     ///// 地址
+ 146          //     Comm_Tx.Frame.Comm_Tx_Frame.DataLen_H = 0x00;
+ 147          //     Comm_Tx.Frame.Comm_Tx_Frame.DataLen_L = 0x1C;
+ 148                  
+ 149          //      /*---------------------- 数据域 start -------------------*/
+ 150          // #if 1
+ 151          //      // 更新数据
+ 152          //      Comm_Tx.Frame.Comm_Tx_Frame.Data.Tx_Data.DirtySize_H   = GET_DIRTYNUM_200ms() >> 8;
+ 153          //      Comm_Tx.Frame.Comm_Tx_Frame.Data.Tx_Data.DirtySize_L   = GET_DIRTYNUM_200ms() & 0xFF;
+ 154                                                                                                                                              
+ 155          //      Comm_Tx.Frame.Comm_Tx_Frame.Data.Tx_Data.AdComp_H      = BSP_RW_ADCCHANNELVALUE(ADC_CH_IRCOMP_CHANNEL)
+             - >> 8;
+ 156          //      Comm_Tx.Frame.Comm_Tx_Frame.Data.Tx_Data.AdComp_L      = BSP_RW_ADCCHANNELVALUE(ADC_CH_IRCOMP_CHANNEL)
+             - & 0xFF;
+ 157                  
+ 158          //      Comm_Tx.Frame.Comm_Tx_Frame.Data.Tx_Data.Light_State_H = 0x00;
+ 159          //      Comm_Tx.Frame.Comm_Tx_Frame.Data.Tx_Data.Light_State_L = GET_LIGHTSTATE();
+ 160          // #endif
+ 161          //      /*---------------------- 数据域 end --------------------*/
+ 162                  
+ 163          //      ///// 计算数据sum值
+ 164          //      for (i = 0; i < 30; i++)
+ 165          //      {
+ 166          //              Temp_checksum += Comm_Tx.Frame.Buf[i];
+ 167          //      }
+ 168          //      Comm_Tx.Frame.Comm_Tx_Frame.Sum_H = Temp_checksum >> 8;
+C51 COMPILER V9.57.0.0   COMM_TX                                                           08/02/2025 11:43:27 PAGE 4   
+
+ 169          //      Comm_Tx.Frame.Comm_Tx_Frame.Sum_L = Temp_checksum & 0xFF;
+ 170                  
+ 171          //     ///// 发送数据
+ 172          //      Comm_PrintArray(Comm_Tx.Frame.Buf[1], COMM_TX_FRAME_SUM_SIZE-2);
+ 173          // }
+ 174          
+ 175          
+ 176          #if 0
+              /**
+              * @brief  Comm_PrintFrame_Info
+              * @note   发送固件信息
+              * @param  None
+              * @retval None
+              */
+              void Comm_PrintFrame_Info(void)
+              {               
+                      uint16_t index = 0;
+                      //////// 准备要发送的数据
+                      
+                  ///// 帧头
+                  Comm_Tx.Frame.Comm_Tx_Frame.Head   = COMM_UART_HEAD;
+              
+                  ///// 地址
+                  Comm_Tx.Frame.Comm_Tx_Frame.AddrTx = Comm_Rx.Frame.AddrRx;
+                  Comm_Tx.Frame.Comm_Tx_Frame.AddrRx = Comm_Rx.Frame.AddrTx;
+              
+                  ///// 指令
+                  Comm_Tx.Frame.Comm_Tx_Frame.Cmd    = Comm_Rx.Frame.Cmd;
+              
+                  ///// 数据域长度 *去掉信息部和CRC        
+                      ///// 数据域
+              //      index = Comm_FirmwareInfo(&Comm_Tx.Frame);
+                              
+                      ///// 去掉帧头 CRC校验
+                      Comm_Tx.Frame.Comm_Tx_Frame.Crc = CRC8_Calc(&(Comm_Tx.Frame.Buf[1]), COMM_TX_FRAME_SIZE-2 + index);
+                      
+                  ///// 发送数据
+                      Comm_PrintArray(Comm_Tx.Frame.Buf, COMM_TX_FRAME_SIZE + index);
+              }
+              #endif
+ 209          
+ 210          
+ 211          /**
+ 212          * @brief  Comm_Task
+ 213          * @note   None
+ 214          * @param  None
+ 215          * @retval None
+ 216          */
+ 217          void Comm_Tx_Task(void)
+ 218          {
+ 219   1              
+ 220   1      
+ 221   1      }
+
+
+MODULE INFORMATION:   STATIC OVERLAYABLE
+   CODE SIZE        =    100    ----
+   CONSTANT SIZE    =   ----    ----
+   XDATA SIZE       =     14    ----
+   PDATA SIZE       =   ----    ----
+   DATA SIZE        =   ----    ----
+   IDATA SIZE       =   ----    ----
+C51 COMPILER V9.57.0.0   COMM_TX                                                           08/02/2025 11:43:27 PAGE 5   
+
+   BIT SIZE         =   ----    ----
+   EDATA SIZE       =   ----    ----
+   HDATA SIZE       =   ----    ----
+   XDATA CONST SIZE =   ----    ----
+   FAR CONST SIZE   =   ----    ----
+END OF MODULE INFORMATION.
+
+
+C51 COMPILATION COMPLETE.  0 WARNING(S),  0 ERROR(S)

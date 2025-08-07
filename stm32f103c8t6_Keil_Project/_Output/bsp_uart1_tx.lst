@@ -1,0 +1,139 @@
+C51 COMPILER V9.57.0.0   BSP_UART1_TX                                                      08/07/2025 14:15:47 PAGE 1   
+
+
+C51 COMPILER V9.57.0.0, COMPILATION OF MODULE BSP_UART1_TX
+OBJECT MODULE PLACED IN .\_Output\bsp_uart1_tx.obj
+COMPILER INVOKED BY: D:\32keil5\C51\BIN\C51.EXE ..\UserCode\01_Bsp_N32G031xx\UART\bsp_uart1_tx.c LARGE OMF2 WARNINGLEVEL
+                    -(0) OPTIMIZE(7,SIZE) REGFILE(.\_Output\MAIN-APP.ORC) BROWSE INCDIR(.\main;.\main\Core;.\main\R8051XC_standard_peripheral
+                    -;..\UserCode;..\UserCode\00_ThirdParty;..\UserCode\00_ThirdParty\Check;..\UserCode\00_ThirdParty\Diy;..\UserCode\00_Thir
+                    -dParty\List;..\UserCode\00_ThirdParty\List\ListRing;..\UserCode\00_ThirdParty\Switch;..\UserCode\01_Bsp_N32G031xx;..\Use
+                    -rCode\01_Bsp_N32G031xx\Other;..\UserCode\01_Bsp_N32G031xx\TIM;..\UserCode\01_Bsp_N32G031xx\UART;..\UserCode\02_Drv;..\Us
+                    -erCode\02_Drv\IR;..\UserCode\02_Drv\Comm;..\UserCode\02_Drv\Led;..\UserCode\03_AO;..\UserCode\04_Thread) DEBUG PRINT(.\_
+                    -Output\bsp_uart1_tx.lst) OBJECT(.\_Output\bsp_uart1_tx.obj)
+
+line level    source
+
+   1          /**
+   2            @file    bsp_uart1_tx.c
+   3            @brief   This file provides code for bsp_uart1_tx config
+   4            @author  Application-Suzhou Team
+   5            @version 2022-08-22, V1.0.0
+   6            Copyright (C), 2022-2030, Allen.Bi
+   7          **/
+   8          /* Includes ------------------------------------------------------------------*/
+   9          #include "bsp_uart1_tx.h"
+  10          /* Private define ------------------------------------------------------------*/
+  11          /* Private variables ---------------------------------------------------------*/
+  12          UART1_Tx_t UART1_Tx = {0};
+  13          bool Is_Transmitting;
+  14          /* Private function prototypes -----------------------------------------------*/
+  15          
+  16          
+  17          /**
+  18          * @brief  初始化串口 发送环形表缓冲区
+  19          * @param  None
+  20          * @return None
+  21          */
+  22          void Bsp_Uart1_Tx_Init(void)
+  23          {
+  24   1              ListRing_Init(&UART1_Tx.ListRing, UART1_Tx.Buf, UART1_TX_BUF_SIZE);
+  25   1      }
+  26          
+  27          
+  28          /**
+  29          * @brief  串口 打印数组
+  30          * @param  *pBuf : 需打印数据地址
+  31          * @param  Len   : 需打印数据长度
+  32          * @return None
+  33          */
+  34          void Bsp_Uart1_PrintArray(const uint8_t *pBuf, uint32_t Len)
+  35          {
+  36   1          ListRing_WriteArray(&UART1_Tx.ListRing, pBuf, Len);
+  37   1              
+  38   1          if (false == Is_Transmitting)
+  39   1          {
+  40   2                      // 在发送完成中断中清该标志
+  41   2                      Is_Transmitting = true;         
+  42   2      
+  43   2                      // 发送一个字节
+  44   2                      S1BUF = ListRing_Read(&UART1_Tx.ListRing);
+  45   2          }
+  46   1              
+  47   1      }
+  48          
+  49          
+C51 COMPILER V9.57.0.0   BSP_UART1_TX                                                      08/07/2025 14:15:47 PAGE 2   
+
+  50          /**
+  51          * @brief  串口 打印字符串
+  52          * @param  *pBuf : 需打印数据地址
+  53          * @return None
+  54          */
+  55          void Bsp_Uart1_PrintString(const char *pStr)
+  56          {
+  57   1              Bsp_Uart1_PrintArray((uint8_t *)pStr, strlen((char *)pStr));
+  58   1      }
+  59          
+  60          /**
+  61          * @brief  串口发送单字节： 1Byte
+  62          * @param  None
+  63          * @return None
+  64          */
+  65          void Bsp_Uart1_Send_Byte(uint8_t Byte)
+  66          {       
+  67   1              S1BUF = Byte;   
+  68   1      }
+  69          
+  70          /**
+  71          * @brief  串口可变参数打印
+  72          * @param  *fmt : 数据地址
+  73          * @param  ...  : 可变参数
+  74          * @return None
+  75          */
+  76          void Bsp_Uart1_Printf(const char *fmt, ...)
+  77          {
+  78   1      
+  79   1      }
+  80          
+  81          /**
+  82          * @brief  串口发送中断： 1Byte
+  83          * @param  None
+  84          * @return None
+  85          */
+  86          void Bsp_Uart1_Tx_Byte_Isr(void)
+  87          {
+  88   1          if (UART1_Tx.ListRing.Index_Out != UART1_Tx.ListRing.Index_In)
+  89   1              {
+  90   2                      S1BUF = ListRing_Read(&UART1_Tx.ListRing);      
+  91   2              }
+  92   1              else
+  93   1              {
+  94   2                      // 清除标志
+  95   2                      Is_Transmitting = false;
+  96   2              }
+  97   1      }
+  98          
+  99          
+ 100          
+ 101          
+ 102          
+
+
+MODULE INFORMATION:   STATIC OVERLAYABLE
+   CODE SIZE        =    151    ----
+   CONSTANT SIZE    =   ----    ----
+   XDATA SIZE       =    115      49
+   PDATA SIZE       =   ----    ----
+   DATA SIZE        =   ----    ----
+   IDATA SIZE       =   ----    ----
+C51 COMPILER V9.57.0.0   BSP_UART1_TX                                                      08/07/2025 14:15:47 PAGE 3   
+
+   BIT SIZE         =      1    ----
+   EDATA SIZE       =   ----    ----
+   HDATA SIZE       =   ----    ----
+   XDATA CONST SIZE =   ----    ----
+   FAR CONST SIZE   =   ----    ----
+END OF MODULE INFORMATION.
+
+
+C51 COMPILATION COMPLETE.  0 WARNING(S),  0 ERROR(S)

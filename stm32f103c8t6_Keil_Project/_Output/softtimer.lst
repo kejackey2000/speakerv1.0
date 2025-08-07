@@ -1,0 +1,112 @@
+C51 COMPILER V9.57.0.0   SOFTTIMER                                                         08/07/2025 14:15:48 PAGE 1   
+
+
+C51 COMPILER V9.57.0.0, COMPILATION OF MODULE SOFTTIMER
+OBJECT MODULE PLACED IN .\_Output\softtimer.obj
+COMPILER INVOKED BY: D:\32keil5\C51\BIN\C51.EXE ..\UserCode\04_Thread\softtimer.c LARGE OMF2 WARNINGLEVEL(0) OPTIMIZE(7,
+                    -SIZE) REGFILE(.\_Output\MAIN-APP.ORC) BROWSE INCDIR(.\main;.\main\Core;.\main\R8051XC_standard_peripheral;..\UserCode;..
+                    -\UserCode\00_ThirdParty;..\UserCode\00_ThirdParty\Check;..\UserCode\00_ThirdParty\Diy;..\UserCode\00_ThirdParty\List;..\
+                    -UserCode\00_ThirdParty\List\ListRing;..\UserCode\00_ThirdParty\Switch;..\UserCode\01_Bsp_N32G031xx;..\UserCode\01_Bsp_N3
+                    -2G031xx\Other;..\UserCode\01_Bsp_N32G031xx\TIM;..\UserCode\01_Bsp_N32G031xx\UART;..\UserCode\02_Drv;..\UserCode\02_Drv\I
+                    -R;..\UserCode\02_Drv\Comm;..\UserCode\02_Drv\Led;..\UserCode\03_AO;..\UserCode\04_Thread) DEBUG PRINT(.\_Output\softtime
+                    -r.lst) OBJECT(.\_Output\softtimer.obj)
+
+line level    source
+
+   1          /**
+   2          @file    Softtimer.c
+   3          @brief   This file provides code for device init
+   4          @author  Application-Suzhou Team
+   5          @version 2022-06-17, V1.0.0
+   6          Copyright (C), 2022-2030, Allen.Bi
+   7          **/
+   8          /* Includes ------------------------------------------------------------------*/
+   9          #include "Softtimer.h"
+  10          /* Private macro -------------------------------------------------------------*/
+  11          
+  12          /* Private variables ---------------------------------------------------------*/
+  13          SoftTimer_T data SoftTimer;
+  14          
+  15          uint8_t bdata Event_sig;
+  16          sbit    Event_Sig_1ms   =       Event_sig^0;
+  17          sbit    Event_Sig_10ms  =       Event_sig^1;
+  18          sbit    Event_Sig_100ms =       Event_sig^2;
+  19          sbit    Event_Sig_200ms =       Event_sig^3;
+  20          sbit    Event_Sig_500ms =       Event_sig^4;
+  21          /* Private function prototypes -----------------------------------------------*/
+  22          
+  23          
+  24                  
+  25          /**
+  26          * @brief  SoftTimer_Init
+  27          * @param  None
+  28          * @retval None
+  29          */
+  30          void SoftTimer_Init(void)
+  31          {
+  32   1              // 计数最大值 uint16_t
+  33   1              SoftTimer.Counter[ST_ID_10ms]   =       10-1;   // 时间区分开
+  34   1              SoftTimer.Counter[ST_ID_200ms]  =       200-2;
+  35   1              SoftTimer.Counter[ST_ID_500ms]  =       500-3;
+  36   1      }
+  37          
+  38          /**
+  39          * @brief  SoftTimer_Update
+  40          * @note   Update Softtimer,called in timer ISR
+  41          * @param  None
+  42          * @retval None
+  43          */
+  44          void SoftTimer_Update(void)
+  45          {
+  46   1              SoftTimer.Counter[ST_ID_10ms ]--;
+  47   1              SoftTimer.Counter[ST_ID_200ms]--;
+  48   1              SoftTimer.Counter[ST_ID_500ms]--;
+  49   1              
+C51 COMPILER V9.57.0.0   SOFTTIMER                                                         08/07/2025 14:15:48 PAGE 2   
+
+  50   1              // 计数值判断
+  51   1              Event_Sig_1ms = true;
+  52   1              if (SoftTimer.Counter[ST_ID_10ms] == 0)
+  53   1              {
+  54   2                      SoftTimer.Counter[ST_ID_10ms] = 10;
+  55   2                      Event_Sig_10ms = true;
+  56   2              }
+  57   1              if (SoftTimer.Counter[ST_ID_200ms] == 0)
+  58   1              {
+  59   2                      SoftTimer.Counter[ST_ID_200ms] = 200;
+  60   2                      Event_Sig_200ms = true;
+  61   2              }
+  62   1              if (SoftTimer.Counter[ST_ID_500ms] == 0)
+  63   1              {
+  64   2                      SoftTimer.Counter[ST_ID_500ms] = 500;
+  65   2                      Event_Sig_500ms = true;
+  66   2              }
+  67   1      }
+  68          
+  69          /**
+  70          * @brief  Softtimer_Task 
+  71          * @param  None
+  72          * @retval None
+  73          */
+  74          void Softtimer_Task(void)
+  75          {
+  76   1      
+  77   1      }
+
+
+MODULE INFORMATION:   STATIC OVERLAYABLE
+   CODE SIZE        =     87    ----
+   CONSTANT SIZE    =   ----    ----
+   XDATA SIZE       =   ----    ----
+   PDATA SIZE       =   ----    ----
+   DATA SIZE        =      7    ----
+   IDATA SIZE       =   ----    ----
+   BIT SIZE         =   ----    ----
+   EDATA SIZE       =   ----    ----
+   HDATA SIZE       =   ----    ----
+   XDATA CONST SIZE =   ----    ----
+   FAR CONST SIZE   =   ----    ----
+END OF MODULE INFORMATION.
+
+
+C51 COMPILATION COMPLETE.  0 WARNING(S),  0 ERROR(S)

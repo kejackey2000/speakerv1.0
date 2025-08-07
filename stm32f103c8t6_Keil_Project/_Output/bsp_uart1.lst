@@ -1,0 +1,155 @@
+C51 COMPILER V9.57.0.0   BSP_UART1                                                         08/07/2025 14:15:47 PAGE 1   
+
+
+C51 COMPILER V9.57.0.0, COMPILATION OF MODULE BSP_UART1
+OBJECT MODULE PLACED IN .\_Output\bsp_uart1.obj
+COMPILER INVOKED BY: D:\32keil5\C51\BIN\C51.EXE ..\UserCode\01_Bsp_N32G031xx\UART\bsp_uart1.c LARGE OMF2 WARNINGLEVEL(0)
+                    - OPTIMIZE(7,SIZE) REGFILE(.\_Output\MAIN-APP.ORC) BROWSE INCDIR(.\main;.\main\Core;.\main\R8051XC_standard_peripheral;..
+                    -\UserCode;..\UserCode\00_ThirdParty;..\UserCode\00_ThirdParty\Check;..\UserCode\00_ThirdParty\Diy;..\UserCode\00_ThirdPa
+                    -rty\List;..\UserCode\00_ThirdParty\List\ListRing;..\UserCode\00_ThirdParty\Switch;..\UserCode\01_Bsp_N32G031xx;..\UserCo
+                    -de\01_Bsp_N32G031xx\Other;..\UserCode\01_Bsp_N32G031xx\TIM;..\UserCode\01_Bsp_N32G031xx\UART;..\UserCode\02_Drv;..\UserC
+                    -ode\02_Drv\IR;..\UserCode\02_Drv\Comm;..\UserCode\02_Drv\Led;..\UserCode\03_AO;..\UserCode\04_Thread) DEBUG PRINT(.\_Out
+                    -put\bsp_uart1.lst) OBJECT(.\_Output\bsp_uart1.obj)
+
+line level    source
+
+   1          /**
+   2            @file    bsp_uart1.c
+   3            @brief   This file provides code for uart1 config
+   4            @author  Application-Suzhou Team
+   5            @version 2022-08-22, V1.0.0
+   6            Copyright (C), 2022-2030, Allen.Bi
+   7          **/
+   8          /* Includes ------------------------------------------------------------------*/
+   9          #include "bsp_uart1.h"
+  10          #include "bsp_uart.h"
+  11          /* Private define ------------------------------------------------------------*/
+  12          #define UART1_ANALYZE_CB(byte)  (Deerma_Rx_Byte_Analyze(byte))
+  13          /* Private variables ---------------------------------------------------------*/
+  14          
+  15          /* Private function prototypes -----------------------------------------------*/
+  16          void Deerma_Rx_Byte_Analyze(uint8_t RxByte);
+  17          
+  18          
+  19          
+  20          
+  21          /**
+  22          * @brief  Bsp_Uart1_Init(void)
+  23          * @param  None
+  24          * @retval None
+  25          */
+  26          void Bsp_Uart1_Init(void)
+  27          {               
+  28   1              uint32_t temp;
+  29   1              uint8_t MSbyte, LSbyte;
+  30   1              
+  31   1              /* config gpioa pin2 (Tx) */
+  32   1      
+  33   1              /* config gpioa pin3 (Rx) */
+  34   1      
+  35   1              /* 使能对应时钟 */
+  36   1              PCLK0   |= (1<<1); 
+  37   1              
+  38   1              /* UART1配置 */
+  39   1              PRESET0 |= (1<<1);                      // UART1复位释放，正常工作
+  40   1              EUARTEN |= (1<<1);                      // 打开EUART1功能，P1.5作UART1_TX，P1.4作UART1_RX
+  41   1              S1CON   |= 0x90;                        // 选择mode B 8位通信,允许数据接收
+  42   1              ES1      = 1;                           // UART1中断使能 
+  43   1              
+  44   1              /* 设置波特率 */
+  45   1              temp = (SystemCoreClock + (UART1_BAUD * 8UL)) / UART1_BAUD / 16UL;
+  46   1              temp = 1024 - temp ;
+  47   1              MSbyte = temp >> 8;
+  48   1              LSbyte = temp;  
+  49   1              S1RELH = MSbyte & 0x3;
+C51 COMPILER V9.57.0.0   BSP_UART1                                                         08/07/2025 14:15:47 PAGE 2   
+
+  50   1              S1RELL = LSbyte;
+  51   1              
+  52   1              /* 清除中断标志 */
+  53   1              S1CON &= ~(0x1<<1);                     // 发送完成中断状态清除
+  54   1              S1CON &= ~(0x1<<0);                     // 接收完成中断状态清除
+  55   1              
+  56   1              // 配置发送与接收缓存区
+  57   1              Bsp_Uart1_Tx_Init();
+  58   1      //      Bsp_Uart1_Rx_Init();
+  59   1      
+  60   1      }
+  61          
+  62          
+  63          /**
+  64          * @brief  串口1中断
+  65          * @param  None
+  66          * @return None
+  67          */
+  68          void UART1_IRQHandler(void) interrupt 2
+  69          {       
+  70   1              uint8_t RxData;
+  71   1              
+  72   1              /* USART 接收中断 */
+  73   1              if (READ_BIT(S1CON, RI1) != 0)
+  74   1              {
+  75   2                      /* 清除 接收中断标志 */ 
+  76   2                      CLEAR_BIT(S1CON, RI1);
+  77   2                      
+  78   2                      // 数据解析
+  79   2                      RxData = S1BUF;
+  80   2                      UART1_ANALYZE_CB(RxData);
+  81   2              }
+  82   1              
+  83   1              /* USART 发送缓存区空中断 */
+  84   1              if (READ_BIT(S1CON, TI1) != 0)
+  85   1              {
+  86   2                      /* 清除 发送缓存区空中断标志 */
+  87   2                      CLEAR_BIT(S1CON, TI1);
+  88   2                      Bsp_Uart1_Tx_Byte_Isr();
+  89   2              }
+  90   1      }
+  91          
+  92          
+  93          /**
+  94          * @brief  Bsp_Uart1_Task 
+  95          * @param  None
+  96          * @return None
+  97          */
+  98          void Bsp_Uart1_Task(void)
+  99          {
+ 100   1      
+ 101   1      }
+ 102          
+ 103          
+ 104          #if UART1_PRINTF_EN
+ 105          /**
+ 106          * @brief  putchar 
+ 107          * @param  None
+ 108          * @return None
+ 109          */
+ 110          char putchar(char c)
+ 111          {
+C51 COMPILER V9.57.0.0   BSP_UART1                                                         08/07/2025 14:15:47 PAGE 3   
+
+ 112   1              Bsp_Uart1_PrintArray(&c,1); 
+ 113   1              return c;
+ 114   1      }
+ 115          
+ 116          #endif
+ 117          
+ 118          
+
+
+MODULE INFORMATION:   STATIC OVERLAYABLE
+   CODE SIZE        =    233    ----
+   CONSTANT SIZE    =   ----    ----
+   XDATA SIZE       =   ----       5
+   PDATA SIZE       =   ----    ----
+   DATA SIZE        =   ----    ----
+   IDATA SIZE       =   ----    ----
+   BIT SIZE         =   ----    ----
+   EDATA SIZE       =   ----    ----
+   HDATA SIZE       =   ----    ----
+   XDATA CONST SIZE =   ----    ----
+   FAR CONST SIZE   =   ----    ----
+END OF MODULE INFORMATION.
+
+
+C51 COMPILATION COMPLETE.  0 WARNING(S),  0 ERROR(S)

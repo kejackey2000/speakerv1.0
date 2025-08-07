@@ -1,0 +1,86 @@
+C51 COMPILER V9.57.0.0   BSP_PWM                                                           08/07/2025 14:15:46 PAGE 1   
+
+
+C51 COMPILER V9.57.0.0, COMPILATION OF MODULE BSP_PWM
+OBJECT MODULE PLACED IN .\_Output\bsp_pwm.obj
+COMPILER INVOKED BY: D:\32keil5\C51\BIN\C51.EXE ..\UserCode\01_Bsp_N32G031xx\Other\bsp_pwm.c LARGE OMF2 WARNINGLEVEL(0) 
+                    -OPTIMIZE(7,SIZE) REGFILE(.\_Output\MAIN-APP.ORC) BROWSE INCDIR(.\main;.\main\Core;.\main\R8051XC_standard_peripheral;..\
+                    -UserCode;..\UserCode\00_ThirdParty;..\UserCode\00_ThirdParty\Check;..\UserCode\00_ThirdParty\Diy;..\UserCode\00_ThirdPar
+                    -ty\List;..\UserCode\00_ThirdParty\List\ListRing;..\UserCode\00_ThirdParty\Switch;..\UserCode\01_Bsp_N32G031xx;..\UserCod
+                    -e\01_Bsp_N32G031xx\Other;..\UserCode\01_Bsp_N32G031xx\TIM;..\UserCode\01_Bsp_N32G031xx\UART;..\UserCode\02_Drv;..\UserCo
+                    -de\02_Drv\IR;..\UserCode\02_Drv\Comm;..\UserCode\02_Drv\Led;..\UserCode\03_AO;..\UserCode\04_Thread) DEBUG PRINT(.\_Outp
+                    -ut\bsp_pwm.lst) OBJECT(.\_Output\bsp_pwm.obj)
+
+line level    source
+
+   1          #include "bsp.h"
+   2          
+   3          /*
+   4              * @brief  初始化PWM1的引脚和参数。
+   5              * @brief  此函数只进行配置，不会启动PWM。
+   6              * @param  cycle: PWM的周期值。
+   7              * @param  initial_duty: 初始的占空比。
+   8              * @retval 无
+   9              */
+  10          
+  11          void BSP_PWM_Init(uint16_t cycle, uint16_t initial_duty)
+  12          {
+  13   1          // 1. 配置物理引脚 P1.1 -> PWM1
+  14   1          REG_P11_CFG = 0x03;
+  15   1      
+  16   1          // 2. 配置PWM模块的极性
+  17   1          PWM1CON &= ~(1 << 6); // 有效电平为高
+  18   1      
+  19   1          // 3. 设置周期
+  20   1          PWM1PL = cycle & 0xFF;
+  21   1          PWM1PH = (cycle >> 8);
+  22   1      
+  23   1          // 4. 设置初始占空比
+  24   1          BSP_PWM_SetDuty(initial_duty);
+  25   1      
+  26   1          // 5. 使能PWM1模块（让模块上电，准备好）
+  27   1          PWM1CON |= (1 << 7);
+  28   1      }
+  29          
+  30          /**
+  31           * @brief  设置占空比（对比值）。
+  32           * @param  duty: 新的占空比数值。
+  33           * @retval 无
+  34           */
+  35          void BSP_PWM_SetDuty(uint16_t duty)
+  36          {
+  37   1          PWM1DL = duty & 0xFF;
+  38   1          PWM1DH = (duty >> 8);
+  39   1      }
+  40          
+  41          
+  42          void BSP_PWM_Start(void)
+  43          {
+  44   1          PWM1CON |= (1 << 0); 
+  45   1      }
+  46          
+  47          
+  48          void BSP_PWM_Stop(void)
+  49          {
+C51 COMPILER V9.57.0.0   BSP_PWM                                                           08/07/2025 14:15:46 PAGE 2   
+
+  50   1          PWM1CON &= ~(1 << 0);
+  51   1      }
+
+
+MODULE INFORMATION:   STATIC OVERLAYABLE
+   CODE SIZE        =     41    ----
+   CONSTANT SIZE    =   ----    ----
+   XDATA SIZE       =   ----    ----
+   PDATA SIZE       =   ----    ----
+   DATA SIZE        =   ----    ----
+   IDATA SIZE       =   ----    ----
+   BIT SIZE         =   ----    ----
+   EDATA SIZE       =   ----    ----
+   HDATA SIZE       =   ----    ----
+   XDATA CONST SIZE =   ----    ----
+   FAR CONST SIZE   =   ----    ----
+END OF MODULE INFORMATION.
+
+
+C51 COMPILATION COMPLETE.  0 WARNING(S),  0 ERROR(S)

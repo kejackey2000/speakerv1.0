@@ -1,0 +1,649 @@
+C51 COMPILER V9.57.0.0   GPIO                                                              08/07/2025 14:15:45 PAGE 1   
+
+
+C51 COMPILER V9.57.0.0, COMPILATION OF MODULE GPIO
+OBJECT MODULE PLACED IN .\_Output\gpio.obj
+COMPILER INVOKED BY: D:\32keil5\C51\BIN\C51.EXE main\R8051XC_standard_peripheral\gpio.c LARGE OMF2 WARNINGLEVEL(0) OPTIM
+                    -IZE(7,SIZE) REGFILE(.\_Output\MAIN-APP.ORC) BROWSE INCDIR(.\main;.\main\Core;.\main\R8051XC_standard_peripheral;..\UserC
+                    -ode;..\UserCode\00_ThirdParty;..\UserCode\00_ThirdParty\Check;..\UserCode\00_ThirdParty\Diy;..\UserCode\00_ThirdParty\Li
+                    -st;..\UserCode\00_ThirdParty\List\ListRing;..\UserCode\00_ThirdParty\Switch;..\UserCode\01_Bsp_N32G031xx;..\UserCode\01_
+                    -Bsp_N32G031xx\Other;..\UserCode\01_Bsp_N32G031xx\TIM;..\UserCode\01_Bsp_N32G031xx\UART;..\UserCode\02_Drv;..\UserCode\02
+                    -_Drv\IR;..\UserCode\02_Drv\Comm;..\UserCode\02_Drv\Led;..\UserCode\03_AO;..\UserCode\04_Thread) DEBUG PRINT(.\_Output\gp
+                    -io.lst) OBJECT(.\_Output\gpio.obj)
+
+line level    source
+
+   1          /***********************************************************************
+   2           * Copyright (c)  2017 - 2020, Unicmicro Co.,Ltd .
+   3           * All rights reserved.
+   4           * Filename    : gpio.c
+   5           * Description : gpio source file
+   6           * Author(s)   : wanyi
+   7           * version     : V1.0
+   8           * Modify date : 2021-2-26
+   9           ***********************************************************************/
+  10          #include "gpio.h"
+  11          
+  12          void (*gpiofunc[24])(void) = { 0 };
+  13          /************************************************************************
+  14           * function   : GPIO_IRQHandler
+  15           * Description: GPIO interrupt handling
+  16           * input : none
+  17           * return: none
+  18           ************************************************************************/
+  19          void GPIO_IRQHandler(void) interrupt 0
+  20          {
+  21   1              uint8_t i=0;
+  22   1              for(i=0;i<24;i++)
+  23   1              {
+  24   2                      if(gpio_irq_get(i) == 0x01)
+  25   2                      {
+  26   3                              if(gpiofunc[i] != NULL)
+  27   3                              {
+  28   4                                      gpiofunc[i]();
+  29   4                              }
+  30   3                              gpio_irq_clr(i);
+  31   3                      }               
+  32   2              }   
+  33   1      }
+  34          
+  35          /************************************************************************
+  36           * function   : gpio_init
+  37           * Description : gpio initial 
+  38           * GPIO初始化，包括开时钟，模块正常工作
+  39           * input : uint8_t pin ： P00，P01，P02      ...
+  40           ************************************************************************/
+  41          void gpio_init(uint8_t pin)
+  42          {
+  43   1              uint8_t gpio_pin = pin/8;
+  44   1              uint8_t gpio_num = pin%8;
+  45   1          
+  46   1          //开启GPIO时钟，GPIO模块正常工作
+  47   1              if(gpio_pin == PORT0)
+  48   1              {
+  49   2                      PCLK1 |= (1<<0);                      
+C51 COMPILER V9.57.0.0   GPIO                                                              08/07/2025 14:15:45 PAGE 2   
+
+  50   2                PRESET1 |= (1<<0);         
+  51   2              }
+  52   1              else if(gpio_pin == PORT1)
+  53   1              {
+  54   2                      PCLK1 |= (1<<1);                     
+  55   2                PRESET1 |= (1<<1);         
+  56   2              }
+  57   1              else if(gpio_pin == PORT2)
+  58   1              {
+  59   2                      PCLK1 |= (1<<2);                      
+  60   2                      PRESET1 |= (1<<2);        
+  61   2              }
+  62   1      }
+  63          
+  64          /************************************************************************
+  65           * function   : gpio_dir_set
+  66           * Description: set direction of gpio pin
+  67           * GPIO管脚数据流方向配置
+  68           * input :uint8_t pin  ： P00，P01，P02      ...
+  69                    uint8_t dir  ： GPIO_DIR_OUT：输出；GPIO_DIR_IN：输入
+  70           ************************************************************************/
+  71          void gpio_dir_set(uint8_t pin, uint8_t dir)
+  72          {
+  73   1              uint8_t gpio_pin = pin/8;
+  74   1              uint8_t gpio_num = pin%8;
+  75   1          
+  76   1              if(dir) //输入
+  77   1              {               
+  78   2                      if(gpio_pin == PORT0)    
+  79   2                      {
+  80   3                              P0OEN |= (1<<gpio_num);
+  81   3                      }
+  82   2                      else if(gpio_pin == PORT1)    
+  83   2                      {
+  84   3                              P1OEN |= (1<<gpio_num);
+  85   3                      }       
+  86   2                      else if(gpio_pin == PORT2)
+  87   2                      {
+  88   3                              P2OEN |= (1<<gpio_num);
+  89   3                      }               
+  90   2              }
+  91   1              else    //输出
+  92   1              {       
+  93   2                      if(gpio_pin == PORT0)    
+  94   2                      {
+  95   3                              P0OEN &= (~(1<<gpio_num));
+  96   3                      }
+  97   2                      else if(gpio_pin == PORT1)    
+  98   2                      {
+  99   3                              P1OEN &= (~(1<<gpio_num));
+ 100   3                      }       
+ 101   2                      else if(gpio_pin == PORT2)
+ 102   2                      {
+ 103   3                              P2OEN &= (~(1<<gpio_num));
+ 104   3                      }       
+ 105   2              }       
+ 106   1      }
+ 107          
+ 108          /************************************************************************
+ 109           * function   : gpio_in_enable
+ 110           * Description: gpio in enable
+ 111           * input :  uint8_t pin  ： P00，P01，P02    ...
+C51 COMPILER V9.57.0.0   GPIO                                                              08/07/2025 14:15:45 PAGE 3   
+
+ 112           *                      uint8_t mode ： IN_ENABLE：输入使能；IN_DISABLE：输入禁止
+ 113           ************************************************************************/
+ 114          void gpio_in_enable(uint8_t pin, uint8_t mode)
+ 115          {
+ 116   1              uint8_t gpio_pin = pin/8;
+ 117   1              uint8_t gpio_num = pin%8;
+ 118   1      
+ 119   1              if(mode)       //输入使能
+ 120   1              {
+ 121   2                      if(gpio_pin == PORT0)    
+ 122   2                      {
+ 123   3                              REG_P0_IE |= (1<<gpio_num);
+ 124   3                      }
+ 125   2                      else if(gpio_pin == PORT1)    
+ 126   2                      {
+ 127   3                              REG_P1_IE |= (1<<gpio_num);
+ 128   3                      }       
+ 129   2                      else if(gpio_pin == PORT2)
+ 130   2                      {
+ 131   3                              REG_P2_IE |= (1<<gpio_num);
+ 132   3                      }               
+ 133   2      
+ 134   2              }
+ 135   1              else             //输入禁止
+ 136   1              {
+ 137   2                      if(gpio_pin == PORT0)    
+ 138   2                      {
+ 139   3                              REG_P0_IE &= (~(1<<gpio_num));
+ 140   3                      }
+ 141   2                      else if(gpio_pin == PORT1)    
+ 142   2                      {
+ 143   3                              REG_P1_IE &= (~(1<<gpio_num));
+ 144   3                      }       
+ 145   2                      else if(gpio_pin == PORT2)
+ 146   2                      {
+ 147   3                              REG_P2_IE &= (~(1<<gpio_num));
+ 148   3                      }
+ 149   2      
+ 150   2              }
+ 151   1      }
+ 152          
+ 153          /************************************************************************
+ 154           * function    : gpio_pu_set
+ 155           * Description : set pullup function
+ 156           * GPIO管脚上拉配置
+ 157           * input :uint8_t pin  ： P00，P01，P02      ...
+ 158           *        uint8_t mode ： GPIO_PU_ENABLE：上拉使能; GPIO_PU_DISABLE：上拉禁止
+ 159           ************************************************************************/
+ 160          void gpio_pu_set(uint8_t pin, uint8_t mode)
+ 161          {
+ 162   1              uint8_t gpio_pin = pin/8;
+ 163   1              uint8_t gpio_num = pin%8;
+ 164   1          
+ 165   1              if (mode)       //上拉禁止
+ 166   1              {
+ 167   2                      if (gpio_pin == PORT0)    
+ 168   2                      {
+ 169   3                              P0PU |= (1<<gpio_num);
+ 170   3                      }
+ 171   2                      else if (gpio_pin == PORT1)    
+ 172   2                      {
+ 173   3                              P1PU |= (1<<gpio_num);
+C51 COMPILER V9.57.0.0   GPIO                                                              08/07/2025 14:15:45 PAGE 4   
+
+ 174   3                      }       
+ 175   2                      else if (gpio_pin == PORT2)
+ 176   2                      {
+ 177   3                              P2PU |= (1<<gpio_num);
+ 178   3                      }               
+ 179   2              }
+ 180   1              else               //上拉使能
+ 181   1              {       
+ 182   2                      if (gpio_pin == PORT0)    
+ 183   2                      {
+ 184   3                              P0PU &= (~(1<<gpio_num));
+ 185   3                      }
+ 186   2                      else if (gpio_pin == PORT1)    
+ 187   2                      {
+ 188   3                              P1PU &= (~(1<<gpio_num));
+ 189   3                      }       
+ 190   2                      else if (gpio_pin == PORT2)
+ 191   2                      {
+ 192   3                              P2PU &= (~(1<<gpio_num));
+ 193   3                      }       
+ 194   2              }       
+ 195   1      }
+ 196          
+ 197          /************************************************************************
+ 198           * function    : gpio_pd_set
+ 199           * Description : set pulldown function 
+ 200           * GPIO管脚下拉配置
+ 201           * input :uint8_t pin  ： P00，P01，P02      ...
+ 202           *        uint8_t mode ： GPIO_PD_ENABLE：下拉使能; GPIO_PD_DISABLE：下拉禁止
+ 203           ************************************************************************/
+ 204          void gpio_pd_set(uint8_t pin, uint8_t mode)
+ 205          {
+ 206   1              uint8_t gpio_pin = pin/8;
+ 207   1              uint8_t gpio_num = pin%8;
+ 208   1          
+ 209   1              if (mode)       //下拉使能
+ 210   1              {
+ 211   2                      if(gpio_pin == PORT0)    
+ 212   2                      {
+ 213   3                              P0PD |= (1<<gpio_num);
+ 214   3                      }
+ 215   2                      else if (gpio_pin == PORT1)    
+ 216   2                      {
+ 217   3                              P1PD |= (1<<gpio_num);
+ 218   3                      }       
+ 219   2                      else if (gpio_pin == PORT2)
+ 220   2                      {
+ 221   3                              P2PD |= (1<<gpio_num);
+ 222   3                      }       
+ 223   2              }
+ 224   1              else               //下拉禁止
+ 225   1              {       
+ 226   2                      if(gpio_pin == PORT0)    
+ 227   2                      {
+ 228   3                              P0PD &= (~(1<<gpio_num));
+ 229   3                      }
+ 230   2                      else if (gpio_pin == PORT1)    
+ 231   2                      {
+ 232   3                              P1PD &= (~(1<<gpio_num));
+ 233   3                      }       
+ 234   2                      else if (gpio_pin == PORT2)
+ 235   2                      {
+C51 COMPILER V9.57.0.0   GPIO                                                              08/07/2025 14:15:45 PAGE 5   
+
+ 236   3                              P2PD &= (~(1<<gpio_num));
+ 237   3                      }       
+ 238   2              }       
+ 239   1      }
+ 240          
+ 241          /************************************************************************
+ 242           * function    : gpio_od_set
+ 243           * Description : set gpio output open drain
+ 244           * GPIO管脚开漏输出配置
+ 245           * input :uint8_t pin  ： P00，P01，P02      ...
+ 246           *        uint8_t mode ： GPIO_OD_ENABLE：开漏使能; GPIO_OD_DISABLE：开漏禁止
+ 247           ************************************************************************/
+ 248          void gpio_od_set(uint8_t pin, uint8_t mode)
+ 249          {
+ 250   1              uint8_t gpio_pin = pin/8;
+ 251   1              uint8_t gpio_num = pin%8;
+ 252   1          
+ 253   1              if (mode)       //开漏使能
+ 254   1              {
+ 255   2                      if(gpio_pin == PORT0)    
+ 256   2                      {
+ 257   3                              P0OD |= (1<<gpio_num);
+ 258   3                      }
+ 259   2                      else if (gpio_pin == PORT1)    
+ 260   2                      {
+ 261   3                              P1OD |= (1<<gpio_num);
+ 262   3                      }       
+ 263   2                      else if (gpio_pin == PORT2)
+ 264   2                      {
+ 265   3                              P2OD |= (1<<gpio_num);
+ 266   3                      }       
+ 267   2              }
+ 268   1              else               //开漏禁止
+ 269   1              {       
+ 270   2                      if(gpio_pin == PORT0)    
+ 271   2                      {
+ 272   3                              P0OD &= (~(1<<gpio_num));
+ 273   3                      }
+ 274   2                      else if (gpio_pin == PORT1)    
+ 275   2                      {
+ 276   3                              P1OD &= (~(1<<gpio_num));
+ 277   3                      }       
+ 278   2                      else if (gpio_pin == PORT2)
+ 279   2                      {
+ 280   3                              P2OD &= (~(1<<gpio_num));
+ 281   3                      }       
+ 282   2              }       
+ 283   1      }
+ 284          
+ 285          /************************************************************************
+ 286           * function    : gpio_cs_set
+ 287           * Description : set gpio input type
+ 288           * GPIO管脚输入类型配置
+ 289           * input :uint8_t pin  ： P00，P01，P02      ...
+ 290           *        uint8_t mode ： GPIO_CS_CMOS：CMOS input buffer; 
+ 291                                    GPIO_CS_SCHMITT：Schmitt input buffer 
+ 292           ************************************************************************/
+ 293          void gpio_cs_set(uint8_t pin, uint8_t mode)
+ 294          {
+ 295   1              uint8_t gpio_pin = pin/8;
+ 296   1              uint8_t gpio_num = pin%8;
+ 297   1          
+C51 COMPILER V9.57.0.0   GPIO                                                              08/07/2025 14:15:45 PAGE 6   
+
+ 298   1              if(mode)       //CMOS input buffer
+ 299   1              {
+ 300   2                      if(gpio_pin == PORT0)    
+ 301   2                      {
+ 302   3                              P0CS |= (1<<gpio_num);
+ 303   3                      }
+ 304   2                      else if (gpio_pin == PORT1)    
+ 305   2                      {
+ 306   3                              P1CS |= (1<<gpio_num);
+ 307   3                      }       
+ 308   2                      else if (gpio_pin == PORT2)
+ 309   2                      {
+ 310   3                              P2CS |= (1<<gpio_num);
+ 311   3                      }       
+ 312   2              }
+ 313   1              else               //Schmitt input buffer 
+ 314   1              {       
+ 315   2                      if(gpio_pin == PORT0)    
+ 316   2                      {
+ 317   3                              P0CS &= (~(1<<gpio_num));
+ 318   3                      }
+ 319   2                      else if (gpio_pin == PORT1)    
+ 320   2                      {
+ 321   3                              P1CS &= (~(1<<gpio_num));
+ 322   3                      }       
+ 323   2                      else if (gpio_pin == PORT2)
+ 324   2                      {
+ 325   3                              P2CS &= (~(1<<gpio_num));
+ 326   3                      }       
+ 327   2              }       
+ 328   1      }
+ 329          
+ 330          /************************************************************************
+ 331           * function    : gpio_dr_set
+ 332           * Description : set gpio driving power
+ 333           * GPIO管脚驱动能力配置
+ 334           * input :uint8_t pin  ： P00，P01，P02      ...
+ 335           *        uint8_t mode ： GPIO_DR_HIGH：高驱动能力 ; GPIO_DR_LOW：低驱动能力
+ 336           ************************************************************************/
+ 337          void gpio_dr_set(uint8_t pin, uint8_t mode)
+ 338          {
+ 339   1              uint8_t gpio_pin = pin/8;
+ 340   1              uint8_t gpio_num = pin%8;
+ 341   1          
+ 342   1              if(mode)       //低驱动能力
+ 343   1              {
+ 344   2                      if(gpio_pin == PORT0)    
+ 345   2                      {
+ 346   3                              P0DR |= (1<<gpio_num);
+ 347   3                      }
+ 348   2                      else if(gpio_pin == PORT1)    
+ 349   2                      {
+ 350   3                              P1DR |= (1<<gpio_num);
+ 351   3                      }       
+ 352   2                      else if(gpio_pin == PORT2)
+ 353   2                      {
+ 354   3                              P2DR |= (1<<gpio_num);
+ 355   3                      }       
+ 356   2              }
+ 357   1              else               //高驱动能力 
+ 358   1              {       
+ 359   2                      if(gpio_pin == PORT0)    
+C51 COMPILER V9.57.0.0   GPIO                                                              08/07/2025 14:15:45 PAGE 7   
+
+ 360   2                      {
+ 361   3                              P0DR &= (~(1<<gpio_num));
+ 362   3                      }
+ 363   2                      else if(gpio_pin == PORT1)    
+ 364   2                      {
+ 365   3                              P1DR &= (~(1<<gpio_num));
+ 366   3                      }       
+ 367   2                      else if(gpio_pin == PORT2)
+ 368   2                      {
+ 369   3                              P2DR &= (~(1<<gpio_num));
+ 370   3                      }       
+ 371   2              }       
+ 372   1      }
+ 373          
+ 374          /************************************************************************
+ 375           * function    : gpio_sr_set
+ 376           * Description : set gpio speed
+ 377           * GPIO管脚速度配置
+ 378           * input :uint8_t pin  ： P00，P01，P02      ...
+ 379           *        uint8_t mode ： GPIO_SR_HIGH：快速 ; GPIO_SR_LOW：慢速
+ 380           ************************************************************************/
+ 381          void gpio_sr_set(uint8_t pin, uint8_t mode)
+ 382          {
+ 383   1              uint8_t gpio_pin = pin/8;
+ 384   1              uint8_t gpio_num = pin%8;
+ 385   1          
+ 386   1              if (mode)       //慢速
+ 387   1              {
+ 388   2                      if(gpio_pin == PORT0)    
+ 389   2                      {
+ 390   3                              REG_P0_SR |= (1<<gpio_num);
+ 391   3                      }
+ 392   2                      else if(gpio_pin == PORT1)    
+ 393   2                      {
+ 394   3                              REG_P1_SR |= (1<<gpio_num);
+ 395   3                      }       
+ 396   2                      else if(gpio_pin == PORT2)
+ 397   2                      {
+ 398   3                              REG_P2_SR |= (1<<gpio_num);
+ 399   3                      }       
+ 400   2              }
+ 401   1              else               //快速 
+ 402   1              {       
+ 403   2                      if(gpio_pin == PORT0)    
+ 404   2                      {
+ 405   3                              REG_P0_SR &= (~(1<<gpio_num));
+ 406   3                      }
+ 407   2                      else if(gpio_pin == PORT1)    
+ 408   2                      {
+ 409   3                              REG_P1_SR &= (~(1<<gpio_num));
+ 410   3                      }       
+ 411   2                      else if(gpio_pin == PORT2)
+ 412   2                      {
+ 413   3                              REG_P2_SR &= (~(1<<gpio_num));
+ 414   3                      }       
+ 415   2              }       
+ 416   1      }
+ 417          
+ 418          /************************************************************************
+ 419           * function    : gpio_io_get
+ 420           * Description : get gpio pin value
+ 421           * GPIO输入电平获取
+C51 COMPILER V9.57.0.0   GPIO                                                              08/07/2025 14:15:45 PAGE 8   
+
+ 422           * input : uint8_t pin  :  P00，P01，P02...
+ 423           * return: 管脚电平状态
+ 424           ************************************************************************/
+ 425          uint8_t gpio_io_get(uint8_t pin)
+ 426          {
+ 427   1              uint8_t gpio_pin = pin/8;
+ 428   1              uint8_t gpio_num = pin%8;
+ 429   1          
+ 430   1              if(gpio_pin == PORT0)    
+ 431   1              {
+ 432   2                      return ((P0 >> gpio_num) & 0x01);       
+ 433   2              }
+ 434   1              else if (gpio_pin == PORT1)    
+ 435   1              {
+ 436   2                      return ((P1 >> gpio_num) & 0x01);                       
+ 437   2              }       
+ 438   1              else
+ 439   1              {
+ 440   2                      return ((P2 >> gpio_num) & 0x01);                               
+ 441   2              }
+ 442   1      
+ 443   1      }
+ 444          
+ 445          
+ 446          /************************************************************************
+ 447           * function    : gpio_io_set
+ 448           * Description : gpio set 1 or 0
+ 449           * GPIO电平输出
+ 450           * input : uint8_t pin   :  P00，P01，P02...
+ 451           *                 uint8_t level :  GPIO_HIGH：1; GPIO_LOW：0
+ 452           ************************************************************************/
+ 453          void gpio_io_set(uint8_t pin, uint8_t level)
+ 454          {
+ 455   1              uint8_t gpio_pin = pin/8;
+ 456   1              uint8_t gpio_num = pin%8;
+ 457   1          
+ 458   1              if(level)         //输出高电平
+ 459   1              {
+ 460   2                      if (gpio_pin == PORT0)    
+ 461   2                      {
+ 462   3                              P0 |= 1<< gpio_num;
+ 463   3                      }
+ 464   2                      else if (gpio_pin == PORT1)    
+ 465   2                      {
+ 466   3                              P1 |= 1<< gpio_num;             
+ 467   3                      }       
+ 468   2                      else if (gpio_pin == PORT2)
+ 469   2                      {
+ 470   3                              P2 |= 1<< gpio_num;             
+ 471   3                      }
+ 472   2              }
+ 473   1              else              //输出低电平
+ 474   1              {
+ 475   2                      if (gpio_pin == PORT0)    
+ 476   2                      {
+ 477   3                              P0 &= (~(1<<gpio_num));
+ 478   3                      }
+ 479   2                      else if (gpio_pin == PORT1)    
+ 480   2                      {
+ 481   3                              P1 &= (~(1<<gpio_num));         
+ 482   3                      }       
+ 483   2                      else if (gpio_pin == PORT2)
+C51 COMPILER V9.57.0.0   GPIO                                                              08/07/2025 14:15:45 PAGE 9   
+
+ 484   2                      {
+ 485   3                              P2 &= (~(1<<gpio_num));         
+ 486   3                      }
+ 487   2              }
+ 488   1      }
+ 489          
+ 490          /************************************************************************
+ 491           * function   : gpio_irq_set
+ 492           * Description: gpio interrupt configuration
+ 493           * GPIO中断使能，失能
+ 494           * input : uint8_t pin  :  P00，P01，P02...
+ 495           *                 uint8_t mode :  GPIO_IRQ_ENABLE: 使能; GPIO_IRQ_DISABLE：失能
+ 496                     void (*pfunc)() :中断处理回调函数
+ 497           ************************************************************************/
+ 498          void gpio_irq_set(uint8_t pin, uint8_t mode, void (*pfunc)())
+ 499          {
+ 500   1              uint8_t gpio_pin = pin/8;
+ 501   1              uint8_t gpio_num = pin%8;
+ 502   1          
+ 503   1              if(mode)            //中断使能
+ 504   1              {
+ 505   2                      gpiofunc[pin] = pfunc;
+ 506   2                      
+ 507   2                      EA = 1;         //总中断开启
+ 508   2                      EX0 = 1;        //外部中断初级使能开启
+ 509   2                      gpio_irq_clr(pin);      //清除GPIO端口中断状态
+ 510   2                      if (gpio_pin == PORT0)    
+ 511   2                      {
+ 512   3                              P0IEN |= (1<<gpio_num);
+ 513   3                      }
+ 514   2                      else if (gpio_pin == PORT1)    
+ 515   2                      {
+ 516   3                              P1IEN |= (1<<gpio_num);
+ 517   3                      }       
+ 518   2                      else if (gpio_pin == PORT2)
+ 519   2                      {
+ 520   3                              P2IEN |= (1<<gpio_num);
+ 521   3                      }       
+ 522   2              }
+ 523   1              else    //中断失能
+ 524   1              { 
+ 525   2                      EX0 = 0;        //外部中断初级使能关闭
+ 526   2                      if (gpio_pin == PORT0)    
+ 527   2                      {
+ 528   3                              P0IEN &= (~(1<<gpio_num));
+ 529   3                      }
+ 530   2                      else if (gpio_pin == PORT1)    
+ 531   2                      {
+ 532   3                              P1IEN &= (~(1<<gpio_num));
+ 533   3                      }       
+ 534   2                      else if (gpio_pin == PORT2)
+ 535   2                      {
+ 536   3                              P2IEN &= (~(1<<gpio_num));
+ 537   3                      }
+ 538   2              }
+ 539   1      }
+ 540          
+ 541          
+ 542          
+ 543          
+ 544          /************************************************************************
+ 545           * function   : gpio_irq_clr
+C51 COMPILER V9.57.0.0   GPIO                                                              08/07/2025 14:15:45 PAGE 10  
+
+ 546           * Description: clear the interrupt flag of gpio pin
+ 547           * GPIO中断清除
+ 548           * input : uint8_t pin : P00，P01，P02        ...
+ 549           * return: none
+ 550           ************************************************************************/
+ 551          void gpio_irq_clr(uint8_t pin)
+ 552          {
+ 553   1              uint8_t gpio_pin = pin/8;
+ 554   1              uint8_t gpio_num = pin%8;
+ 555   1          
+ 556   1              if(gpio_pin == PORT0)        //写0清除
+ 557   1              {
+ 558   2                      P0IRQ &= (~(1<<gpio_num));
+ 559   2              }
+ 560   1              else if(gpio_pin == PORT1)    
+ 561   1              {
+ 562   2                      P1IRQ &= (~(1<<gpio_num));              
+ 563   2              }       
+ 564   1              else if(gpio_pin == PORT2)
+ 565   1              {
+ 566   2                      P2IRQ &= (~(1<<gpio_num));              
+ 567   2              }               
+ 568   1      }
+ 569          
+ 570          /************************************************************************
+ 571           * function   : gpio_irq_get
+ 572           * Description: get the interrupt flag of gpio pin
+ 573           * GPIO中断状态获取
+ 574           * input : uint8_t pin : P00，P01，P02        ...
+ 575           * return: 管脚中断状态
+ 576           ************************************************************************/
+ 577          uint8_t gpio_irq_get(uint8_t pin)
+ 578          {
+ 579   1              uint8_t gpio_pin = pin/8;
+ 580   1              uint8_t gpio_num = pin%8;
+ 581   1          
+ 582   1              if(gpio_pin == PORT0)    
+ 583   1              {
+ 584   2                      return ( P0IRQ >> gpio_num) & 0x01;     
+ 585   2              }
+ 586   1              else if(gpio_pin == PORT1)    
+ 587   1              {
+ 588   2                      return ( P1IRQ >> gpio_num) & 0x01;                     
+ 589   2              }       
+ 590   1              else
+ 591   1              {
+ 592   2                      return ( P2IRQ >> gpio_num) & 0x01;                             
+ 593   2              }
+ 594   1      }
+ 595          
+ 596          
+
+
+MODULE INFORMATION:   STATIC OVERLAYABLE
+   CODE SIZE        =   1805    ----
+   CONSTANT SIZE    =   ----    ----
+   XDATA SIZE       =     72       4
+   PDATA SIZE       =   ----    ----
+   DATA SIZE        =   ----    ----
+   IDATA SIZE       =   ----    ----
+   BIT SIZE         =   ----    ----
+   EDATA SIZE       =   ----    ----
+C51 COMPILER V9.57.0.0   GPIO                                                              08/07/2025 14:15:45 PAGE 11  
+
+   HDATA SIZE       =   ----    ----
+   XDATA CONST SIZE =   ----    ----
+   FAR CONST SIZE   =   ----    ----
+END OF MODULE INFORMATION.
+
+
+C51 COMPILATION COMPLETE.  0 WARNING(S),  0 ERROR(S)

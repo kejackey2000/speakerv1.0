@@ -1,0 +1,121 @@
+C51 COMPILER V9.57.0.0   COMM                                                              08/02/2025 11:43:27 PAGE 1   
+
+
+C51 COMPILER V9.57.0.0, COMPILATION OF MODULE COMM
+OBJECT MODULE PLACED IN .\_Output\comm.obj
+COMPILER INVOKED BY: D:\32keil5\C51\BIN\C51.EXE ..\UserCode\02_Drv\Comm\comm.c LARGE OMF2 WARNINGLEVEL(0) OPTIMIZE(7,SIZ
+                    -E) REGFILE(.\_Output\MAIN-APP.ORC) BROWSE INCDIR(.\main;.\main\Core;.\main\R8051XC_standard_peripheral;..\UserCode;..\Us
+                    -erCode\00_ThirdParty;..\UserCode\00_ThirdParty\Check;..\UserCode\00_ThirdParty\Diy;..\UserCode\00_ThirdParty\List;..\Use
+                    -rCode\00_ThirdParty\List\ListRing;..\UserCode\00_ThirdParty\Switch;..\UserCode\01_Bsp_N32G031xx;..\UserCode\01_Bsp_N32G0
+                    -31xx\Other;..\UserCode\01_Bsp_N32G031xx\TIM;..\UserCode\01_Bsp_N32G031xx\UART;..\UserCode\02_Drv;..\UserCode\02_Drv\IR;.
+                    -.\UserCode\02_Drv\Comm;..\UserCode\02_Drv\Led;..\UserCode\03_AO;..\UserCode\04_Thread) DEBUG PRINT(.\_Output\comm.lst) O
+                    -BJECT(.\_Output\comm.obj)
+
+line level    source
+
+   1          /**
+   2          @file    Comm.c
+   3          @brief   This file provides the Communication code
+   4          @author  Application-Suzhou Team
+   5          @version 2022-08-18, V1.0.0
+   6          Copyright (C), 2022-2030, Allen.Bi
+   7          **/
+   8          /* Includes ------------------------------------------------------------------*/
+   9          #include "Comm.h"
+  10          #include "drv_IRReceive.h"
+  11          /* Private define    ---------------------------------------------------------*/
+  12          #define Comm_TASK_PERIOD                        (10)                            // 函数任务周期时间ms
+  13          #define COMM_RX_BYTE_TIME                       ((uint16_t)(100  ))     // 字节间隔最大时间ms
+  14          #define COMM_RX_BREAK_TIME                      ((uint16_t)(2000 ))     // 通讯断开时间ms
+  15          /* Private variables ---------------------------------------------------------*/
+  16          Drv_Comm_t Drv_Comm = {0};
+  17          /* Private function prototypes -----------------------------------------------*/
+  18          
+  19          /**
+  20          * @brief  Led_Init
+  21          * @note   None
+  22          * @param  None
+  23          * @retval None
+  24          */      
+  25          void Comm_Init(void)
+  26          {               
+  27   1              Comm_Rx_Init();
+  28   1              Comm_Tx_Init();
+  29   1              
+  30   1              Frame_RxOk_Flag = false;
+  31   1      }
+  32          
+  33          
+  34          /**
+  35          * @brief  Comm_Task
+  36          * @note   None
+  37          * @param  None
+  38          * @retval None
+  39          */
+  40          void Comm_Task(void)
+  41          {       
+  42   1              // 通讯异常检查
+  43   1              if (Comm_Rx.Error == CommRxError_None)
+  44   1              {
+  45   2                      ///// Rx 通讯字节间隔时间检查
+  46   2                      if (Comm_Rx.Byte_Tick < COMM_RX_BREAK_TIME)
+  47   2                      {
+  48   3                              Comm_Rx.Byte_Tick = U16_Add(Comm_Rx.Byte_Tick, Comm_TASK_PERIOD, UINT16_MAX);
+  49   3                      }
+C51 COMPILER V9.57.0.0   COMM                                                              08/02/2025 11:43:27 PAGE 2   
+
+  50   2                      else
+  51   2                      {
+  52   3                              Comm_Rx_Clear();
+  53   3                      }
+  54   2                      
+  55   2                      ///// Rx 通讯中断检查
+  56   2                      if (Comm_Rx.Frame_Tick < COMM_RX_BREAK_TIME)
+  57   2                      {
+  58   3                              Comm_Rx.Frame_Tick = U16_Add(Comm_Rx.Frame_Tick, Comm_TASK_PERIOD, UINT16_MAX);
+  59   3                      }
+  60   2                      else
+  61   2                      {
+  62   3                              // 通讯断开
+  63   3                              Comm_Rx.Error = CommRxError_Break;
+  64   3                      }
+  65   2              }
+  66   1      
+  67   1              ///// 成功接收一帧
+  68   1              if (Frame_RxOk_Flag != false)
+  69   1          {
+  70   2              Frame_RxOk_Flag = false;
+  71   2              // 帧检查
+  72   2              Comm_Rx_Frame_Check();
+  73   2          }
+  74   1      
+  75   1      #if __DEBUG_RAWDATA
+                      Drv_Comm.Tick_ms++;
+                      if (Drv_Comm.Tick_ms >= 15)
+                      {
+                              Drv_Comm.Tick_ms = 0;
+                              printf("%d,%d\n",drv_IRReceive.DirtyNum_200ms, BSP_RW_ADCCHANNELVALUE(ADC_CH_IRCOMP_CHANNEL));
+                      }
+              #endif
+  83   1              
+  84   1      }
+  85          
+  86          
+
+
+MODULE INFORMATION:   STATIC OVERLAYABLE
+   CODE SIZE        =    107    ----
+   CONSTANT SIZE    =   ----    ----
+   XDATA SIZE       =      2    ----
+   PDATA SIZE       =   ----    ----
+   DATA SIZE        =   ----    ----
+   IDATA SIZE       =   ----    ----
+   BIT SIZE         =   ----    ----
+   EDATA SIZE       =   ----    ----
+   HDATA SIZE       =   ----    ----
+   XDATA CONST SIZE =   ----    ----
+   FAR CONST SIZE   =   ----    ----
+END OF MODULE INFORMATION.
+
+
+C51 COMPILATION COMPLETE.  0 WARNING(S),  0 ERROR(S)

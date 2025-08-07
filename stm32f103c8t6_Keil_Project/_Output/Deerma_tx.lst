@@ -1,0 +1,127 @@
+C51 COMPILER V9.57.0.0   DEERMA_TX                                                         08/07/2025 14:15:48 PAGE 1   
+
+
+C51 COMPILER V9.57.0.0, COMPILATION OF MODULE DEERMA_TX
+OBJECT MODULE PLACED IN .\_Output\Deerma_tx.obj
+COMPILER INVOKED BY: D:\32keil5\C51\BIN\C51.EXE ..\UserCode\02_Drv\Comm\Deerma_tx.c LARGE OMF2 WARNINGLEVEL(0) OPTIMIZE(
+                    -7,SIZE) REGFILE(.\_Output\MAIN-APP.ORC) BROWSE INCDIR(.\main;.\main\Core;.\main\R8051XC_standard_peripheral;..\UserCode;
+                    -..\UserCode\00_ThirdParty;..\UserCode\00_ThirdParty\Check;..\UserCode\00_ThirdParty\Diy;..\UserCode\00_ThirdParty\List;.
+                    -.\UserCode\00_ThirdParty\List\ListRing;..\UserCode\00_ThirdParty\Switch;..\UserCode\01_Bsp_N32G031xx;..\UserCode\01_Bsp_
+                    -N32G031xx\Other;..\UserCode\01_Bsp_N32G031xx\TIM;..\UserCode\01_Bsp_N32G031xx\UART;..\UserCode\02_Drv;..\UserCode\02_Drv
+                    -\IR;..\UserCode\02_Drv\Comm;..\UserCode\02_Drv\Led;..\UserCode\03_AO;..\UserCode\04_Thread) DEBUG PRINT(.\_Output\Deerma
+                    -_tx.lst) OBJECT(.\_Output\Deerma_tx.obj)
+
+line level    source
+
+   1          /**
+   2          @file    Deerma_tx.c
+   3          @brief   This file provides the Deermaunication code
+   4          @author  Application-Suzhou Team
+   5          @version 2022-08-18, V1.0.0
+   6          Copyright (C), 2022-2030, Allen.Bi
+   7          **/
+   8          /* Includes ------------------------------------------------------------------*/
+   9          #include "Deerma_tx.h"
+  10          
+  11          #include "Deerma.h"
+  12          #include "drv_IRReceive.h"
+  13          /* Private define    ---------------------------------------------------------*/
+  14          
+  15          /* Private variables ---------------------------------------------------------*/
+  16          Deerma_Tx_t Deerma_Tx = {0};
+  17          /* Private function prototypes -----------------------------------------------*/
+  18          
+  19          
+  20          
+  21          
+  22          /**
+  23          * @brief  Deerma_Tx_Init
+  24          * @note   None
+  25          * @param  None
+  26          * @retval None
+  27          */      
+  28          void Deerma_Tx_Init(void)
+  29          {
+  30   1              ///// 初始化数据
+  31   1      }
+  32          
+  33          
+  34          /**
+  35          * @brief  Deerma_PrintFrame
+  36          * @note   帧数据发送
+  37          * @param  None
+  38          * @retval None
+  39          */
+  40          void Deerma_PrintFrame(void)
+  41          {
+  42   1              uint8_t i;
+  43   1              //////// 准备要发送的数据
+  44   1              
+  45   1          ///// 帧头
+  46   1          Deerma_Tx.Frame.Member.Head   = DEERMA_UART_HEAD;
+  47   1      
+  48   1          ///// 地址
+  49   1          Deerma_Tx.Frame.Member.AddrTx = UART_ADDR_DIRTY;
+C51 COMPILER V9.57.0.0   DEERMA_TX                                                         08/07/2025 14:15:48 PAGE 2   
+
+  50   1          Deerma_Tx.Frame.Member.AddrRx = UART_ADDR_BMS;
+  51   1      
+  52   1          ///// 指令
+  53   1          Deerma_Tx.Frame.Member.Cmd    = DeermaCmd_Ctrl;
+  54   1      
+  55   1          ///// 数据域长度 *去掉信息部和CRC
+  56   1          Deerma_Tx.Frame.Member.DataLen_H = DEERMA_TX_DATA_SIZE >> 8;
+  57   1          Deerma_Tx.Frame.Member.DataLen_L = DEERMA_TX_DATA_SIZE & 0xFF;
+  58   1              
+  59   1              /*---------------------- 数据域 start -------------------*/
+  60   1              // 更新数据
+  61   1              Deerma_Tx.Frame.Member.Data.Member.Dirty_Value_H = GET_DIRTYNUM_200ms() >> 8;
+  62   1              Deerma_Tx.Frame.Member.Data.Member.Dirty_Value_L = GET_DIRTYNUM_200ms() & 0xFF;
+  63   1              Deerma_Tx.Frame.Member.Data.Member.Adc_Value_H   = BSP_RW_ADCCHANNELVALUE(ADC_CH_IRCOMP_CHANNEL) >> 8;
+  64   1              Deerma_Tx.Frame.Member.Data.Member.Adc_Value_L   = BSP_RW_ADCCHANNELVALUE(ADC_CH_IRCOMP_CHANNEL) & 0xFF;
+  65   1              Deerma_Tx.Frame.Member.Data.Member.Light_State   = GET_LIGHTSTATE();
+  66   1      
+  67   1              /*---------------------- 数据域 end --------------------*/
+  68   1              
+  69   1              ///// 去掉帧头 CRC校验
+  70   1              Deerma_Tx.Frame.Member.Crc = 0;
+  71   1              for (i = 1; i < DEERMA_TX_FRAME_SUM_SIZE - 1; i++)
+  72   1              {       
+  73   2                      Deerma_Tx.Frame.Member.Crc += Deerma_Tx.Frame.Buf[i];
+  74   2              }
+  75   1              
+  76   1          ///// 发送数据
+  77   1              Dirty_PrintArray(Deerma_Tx.Frame.Buf, DEERMA_TX_FRAME_SUM_SIZE);
+  78   1      
+  79   1      }
+  80          
+  81          
+  82          /**
+  83          * @brief  Deerma_Task
+  84          * @note   None
+  85          * @param  None
+  86          * @retval None
+  87          */
+  88          void Deerma_Tx_Task(void)
+  89          {
+  90   1              
+  91   1      
+  92   1      }
+
+
+MODULE INFORMATION:   STATIC OVERLAYABLE
+   CODE SIZE        =    105    ----
+   CONSTANT SIZE    =   ----    ----
+   XDATA SIZE       =     12    ----
+   PDATA SIZE       =   ----    ----
+   DATA SIZE        =   ----    ----
+   IDATA SIZE       =   ----    ----
+   BIT SIZE         =   ----    ----
+   EDATA SIZE       =   ----    ----
+   HDATA SIZE       =   ----    ----
+   XDATA CONST SIZE =   ----    ----
+   FAR CONST SIZE   =   ----    ----
+END OF MODULE INFORMATION.
+
+
+C51 COMPILATION COMPLETE.  0 WARNING(S),  0 ERROR(S)
